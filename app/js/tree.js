@@ -36,7 +36,8 @@
     return b !== 'inconclusive';                 // before: the two planned branches
   }
 
-  function build(plan, idx) {
+  function build(plan, idx, opts) {
+    const stubs = opts && 'stubs' in opts ? opts.stubs : state.showStubs;
     const items = [];
     const q = { key: 'question', kind: 'question', depth: 0, children: [], parent: null };
     items.push(q);
@@ -49,26 +50,31 @@
       for (const b of RT.model.OUTCOMES) {
         const ks = kids.filter((k) => k.branch === b);
         ks.forEach((k) => make(k, it));
-        if (state.showStubs && !ks.length && wantsStub(n, b)) {
+        if (stubs && !ks.length && wantsStub(n, b)) {
           const s = { key: n.id + ':' + b, kind: 'stub', parentId: n.id, branch: b, depth: it.depth + 1, children: [], parent: it };
           items.push(s); it.children.push(s);
         }
       }
     };
     idx.roots.forEach((r) => make(r, q));
-    const add = { key: 'root-stub', kind: 'stub', parentId: null, branch: null, depth: 1, children: [], parent: q };
-    items.push(add); q.children.push(add);
+    if (stubs || !idx.roots.length) {
+      const add = { key: 'root-stub', kind: 'stub', parentId: null, branch: null, depth: 1, children: [], parent: q };
+      items.push(add); q.children.push(add);
+    }
     return { root: q, items };
   }
 
+  const openCount = (list) => list.filter((c) => !c.resolved).length;
+
   /* ---------- DOM for one item ---------- */
-  function makeEl(it, plan, idx, sel) {
+  function makeEl(it, plan, idx, sel, memo) {
     const esc = RT.util.esc;
+    const cmt = (k) => (k ? `<span class="cmt" title="${k} open comment${k > 1 ? 's' : ''}">💬${k}</span>` : '');
     if (it.kind === 'question') {
       const d = document.createElement('div');
       d.className = 'card question' + (sel === 'question' ? ' selected' : '');
       d.dataset.id = 'question'; d.tabIndex = 0;
-      d.innerHTML = `<div class="card-head"><span class="hid">RQ</span><span class="badge">Research question</span></div>
+      d.innerHTML = `<div class="card-head"><span class="hid">RQ</span>${cmt(openCount(plan.comments))}<span class="badge">Research question</span></div>
         <div class="card-body"><div class="card-hyp">${plan.question.trim() ? esc(plan.question) : '<span class="placeholder">Write your research question…</span>'}</div></div>`;
       return d;
     }
@@ -86,18 +92,23 @@
     }
     const n = it.node, L = idx.label[n.id];
     const d = document.createElement('div');
-    d.className = `card st-${RT.model.visual(n)} ps-${RT.model.pathState(plan, n)}` + (sel === n.id ? ' selected' : '');
+    d.className = `card st-${RT.model.visual(n)} ps-${RT.model.pathState(plan, n, memo)}` + (sel === n.id ? ' selected' : '');
     d.dataset.id = n.id; d.tabIndex = 0;
     const kids = idx.children(n.id).length;
     const coll = kids
       ? `<button type="button" class="collapse-btn" data-collapse="${n.id}" title="${n.collapsed ? 'Show' : 'Hide'} the follow-ups">${n.collapsed ? '+' + it.hidden : '−'}</button>`
       : '';
     const testText = n.test.method.trim() || n.test.prediction.trim();
-    d.innerHTML = `<div class="card-head"><span class="hid">H${L}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
+    const conf = n.confidence != null ? `<span class="conf" title="Confidence before testing">${n.confidence}%</span>` : '';
+    const also = n.links.length
+      ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">H${idx.label[l.from]} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
+      : '';
+    d.innerHTML = `<div class="card-head"><span class="hid">H${L}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
         <div class="card-line"><span class="tag">T${L}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
         ${n.conclusion.trim() ? `<div class="card-line concl"><span class="tag">C${L}</span>${esc(n.conclusion)}</div>` : ''}
+        ${also}
       </div>`;
     return d;
   }
@@ -120,22 +131,29 @@
     const plan = h.getPlan(), sel = h.getSelection();
     const idx = RT.model.index(plan);
     const { root, items } = build(plan, idx);
+    const memo = {};
     el.cards.textContent = '';
     const frag = document.createDocumentFragment();
-    for (const it of items) { it.el = makeEl(it, plan, idx, sel); frag.appendChild(it.el); }
+    for (const it of items) { it.el = makeEl(it, plan, idx, sel, memo); frag.appendChild(it.el); }
     el.cards.appendChild(frag);
     for (const it of items) it.h = it.el.offsetHeight;
-    layout(root, TOP);
+    const { w, h: hh } = place(root, items);
+    for (const it of items) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; }
+    drawEdges(el.edges, plan, items, w, hh);
+    drawLevels(plan, idx, items);
+    state.items = items;
+    state.bounds = { w, h: hh };
+  }
+
+  /* Positions every item (x by level, y by layout); returns the size. */
+  function place(root, items, top) {
+    layout(root, top == null ? TOP : top);
     let maxX = 0, maxY = 0;
     for (const it of items) {
       it.x = PAD + it.depth * (CARD_W + GAP_X);
-      it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px';
       maxX = Math.max(maxX, it.x + CARD_W); maxY = Math.max(maxY, it.y + it.h);
     }
-    drawEdges(items, maxX + PAD, maxY + PAD);
-    drawLevels(plan, idx, items);
-    state.items = items;
-    state.bounds = { w: maxX + PAD, h: maxY + PAD };
+    return { w: maxX + PAD + 48, h: maxY + PAD }; // + room for links that loop round on the right
   }
 
   function svg(tag, attrs, parent) {
@@ -145,51 +163,63 @@
     return e;
   }
 
-  function drawEdges(items, w, hgt) {
-    const s = el.edges;
-    s.setAttribute('width', w); s.setAttribute('height', hgt);
-    s.textContent = '';
+  const edgeState = (parent, branch) =>
+    parent.status === 'abandoned' ? 'off' : !parent.outcome ? 'pending' : parent.outcome === branch ? 'on' : 'off';
+
+  /* The edges as plain data, shared with the image export:
+   * [{d, cls, dot: {x, y, icon} | null}] */
+  function edgeList(plan, items) {
+    const out = [];
+    const byKey = {};
+    for (const it of items) byKey[it.key] = it;
     for (const it of items) {
       const p = it.parent;
       if (!p) continue;
       const x1 = p.x + CARD_W, y1 = p.y + p.h / 2, x2 = it.x, y2 = it.y + it.h / 2, mx = (x1 + x2) / 2;
-      let cls;
-      if (p.kind === 'question') cls = 'e-root' + (it.kind === 'stub' ? ' e-stub' : '');
-      else {
-        const b = it.kind === 'stub' ? it.branch : it.node.branch;
-        const pn = p.node;
-        const st = it.kind === 'stub' ? 'stub' : pn.status === 'abandoned' ? 'off' : !pn.outcome ? 'pending' : pn.outcome === b ? 'on' : 'off';
-        cls = `e-${b} e-${st}`;
-        if (it.kind === 'node') {
-          svg('path', { d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 22},${y2} L${x2},${y2}`, class: 'edge ' + cls }, s);
-          svg('circle', { cx: x2 - 14, cy: y2, r: 8, class: 'edge-dot ' + cls }, s);
-          svg('text', { x: x2 - 14, y: y2 + 0.5, class: 'edge-ico ' + cls }, s).textContent = RT.model.ICON[b];
-          continue;
+      if (p.kind === 'question') { out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, cls: 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), dot: null }); continue; }
+      const b = it.kind === 'stub' ? it.branch : it.node.branch;
+      if (it.kind === 'stub') { out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, cls: `e-${b} e-stub`, dot: null }); continue; }
+      out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 22},${y2} L${x2},${y2}`, cls: `e-${b} e-${edgeState(p.node, b)}`, dot: { x: x2 - 14, y: y2, icon: RT.model.ICON[b] } });
+    }
+    // extra parents: dashed, from wherever that parent sits (skipped while hidden)
+    for (const it of items) {
+      if (it.kind !== 'node' || !it.node.links.length) continue;
+      it.node.links.forEach((l, i) => {
+        const p = byKey[l.from];
+        if (!p) return;
+        const x1 = p.x + CARD_W, y1 = p.y + p.h / 2, y2 = it.y + Math.min(it.h - 12, it.h / 2 + 20 * (i + 1));
+        const cls = `e-link e-${l.branch} e-${edgeState(p.node, l.branch)}`, icon = RT.model.ICON[l.branch];
+        if (it.x >= x1) { // the usual case: the child sits in a later column; enter from the left
+          const x2 = it.x, bend = Math.max(50, (x2 - x1) / 2);
+          out.push({ d: `M${x1},${y1} C${x1 + bend},${y1} ${x2 - 22 - bend},${y2} ${x2 - 22},${y2} L${x2},${y2}`, cls, dot: { x: x2 - 14, y: y2, icon } });
+        } else {          // same or earlier column: loop round on the right and enter from the right
+          const xe = it.x + CARD_W, out2 = Math.max(x1, xe) + 44;
+          out.push({ d: `M${x1},${y1} C${out2},${y1} ${out2},${y2} ${xe + 22},${y2} L${xe},${y2}`, cls, dot: { x: xe + 14, y: y2, icon } });
         }
+      });
+    }
+    return out;
+  }
+
+  function drawEdges(s, plan, items, w, hgt) {
+    s.setAttribute('width', w); s.setAttribute('height', hgt);
+    s.textContent = '';
+    for (const e of edgeList(plan, items)) {
+      svg('path', { d: e.d, class: 'edge ' + e.cls }, s);
+      if (e.dot) {
+        svg('circle', { cx: e.dot.x, cy: e.dot.y, r: 8, class: 'edge-dot ' + e.cls }, s);
+        svg('text', { x: e.dot.x, y: e.dot.y + 0.5, class: 'edge-ico ' + e.cls }, s).textContent = e.dot.icon;
       }
-      svg('path', { d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, class: 'edge ' + cls }, s);
     }
   }
 
   /* One label per column: "Level 2 · 1/3 tested", green when every
    * hypothesis of that level has an outcome (or was abandoned). */
   function drawLevels(plan, idx, items) {
-    const lv = {};
-    for (const n of Object.values(plan.nodes)) {
-      const d = idx.depth[n.id];
-      const l = lv[d] = lv[d] || { n: 0, t: 0 };
-      l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
-    }
-    const maxDepth = items.reduce((m, it) => Math.max(m, it.depth), 0);
-    let html = `<div class="level" style="left:${PAD}px">Question</div>`;
-    for (let d = 1; d <= maxDepth; d++) {
-      const l = lv[d];
-      if (!l) continue;
-      const pct = Math.round((l.t / l.n) * 100);
-      html += `<div class="level${l.t === l.n ? ' complete' : ''}" style="left:${PAD + d * (CARD_W + GAP_X)}px" title="${l.t} of ${l.n} hypotheses at this level have a result">
-        Level ${d} · ${l.t}/${l.n}<span class="bar"><i style="width:${pct}%"></i></span></div>`;
-    }
-    el.levels.innerHTML = html;
+    el.levels.innerHTML = levelList(plan, idx, items).map((l) => l.pct == null
+      ? `<div class="level" style="left:${l.x}px">${l.text}</div>`
+      : `<div class="level${l.done ? ' complete' : ''}" style="left:${l.x}px" title="${l.t} of ${l.n} hypotheses at this level have a result">
+          ${l.text}<span class="bar"><i style="width:${l.pct}%"></i></span></div>`).join('');
   }
 
   /* ---------- pan & zoom ---------- */
@@ -278,5 +308,22 @@
     h.select(card ? card.dataset.id : null);
   }
 
-  RT.tree = { init, render, fit, ensureVisible };
+  /* Level labels as data, shared with the image export: [{x, text, done, pct}] */
+  function levelList(plan, idx, items) {
+    const lv = {};
+    for (const n of Object.values(plan.nodes)) {
+      const d = idx.depth[n.id];
+      const l = lv[d] = lv[d] || { n: 0, t: 0 };
+      l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
+    }
+    const maxDepth = items.reduce((m, it) => Math.max(m, it.depth), 0);
+    const out = [{ x: PAD, text: 'Question', done: false, pct: null }];
+    for (let d = 1; d <= maxDepth; d++) {
+      const l = lv[d];
+      if (l) out.push({ x: PAD + d * (CARD_W + GAP_X), text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t });
+    }
+    return out;
+  }
+
+  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, CARD_W, TOP };
 })(window.RT);

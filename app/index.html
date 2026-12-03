@@ -32,6 +32,7 @@
       <div class="group seg" role="tablist">
         <button type="button" id="tabTree" role="tab" class="on">Tree</button>
         <button type="button" id="tabStory" role="tab">Research story</button>
+        <button type="button" id="tabHistory" role="tab">History</button>
       </div>
     </nav>
   </header>
@@ -52,6 +53,9 @@
           <label class="toggle" title="Show the empty outcome branches where a next hypothesis can go">
             <input type="checkbox" id="showStubs" checked> Empty branches
           </label>
+          <span class="tools-sep"></span>
+          <button type="button" id="btnSvg" title="Export the tree as an SVG image (for slides, Inkscape, Illustrator)">SVG</button>
+          <button type="button" id="btnPng" title="Export the tree as a PNG image">PNG</button>
         </div>
         <div class="legend" aria-label="Legend">
           <span class="lg st-planned">Planned</span>
@@ -81,16 +85,25 @@
         <article id="story" class="story"></article>
       </div>
     </section>
+
+    <section id="historyView" class="view" hidden>
+      <div class="story-scroll">
+        <article id="history" class="story history"></article>
+      </div>
+    </section>
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
   <input type="file" id="fileInput" accept=".json,application/json" hidden>
 
   <script src="js/model.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/files.js"></script>
   <script src="js/tree.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/story.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/export.js"></script>
   <script src="js/example.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -13,21 +13,31 @@
    * a next step; follow-ups written for the branch not taken are kept aside. */
   function collect(plan) {
     const idx = M.index(plan);
-    const chapters = [], open = [], notTaken = [];
+    const out = M.edgesOut(plan);
+    const chapters = [], open = [], notTakenMap = new Map(), seen = new Set();
+    // the parents whose result led here (a hypothesis can have several)
+    const reasons = (n) => M.parentsOf(plan, n).map((r) => plan.nodes[r.from])
+      .filter((p) => seen.has(p.id) && p.status !== 'abandoned' && M.parentsOf(plan, n).some((r) => r.from === p.id && r.branch === p.outcome));
     for (const r of idx.roots) {
       const entries = [];
-      const walk = (n, via) => {
+      const walk = (n) => {
+        if (seen.has(n.id)) return;
+        seen.add(n.id);
+        const via = reasons(n);
         if (n.status === 'abandoned') { entries.push({ n, via, kind: 'abandoned' }); return; }
         if (!n.outcome) { open.push({ n, via }); return; }
         entries.push({ n, via, kind: 'done' });
-        for (const c of idx.children(n.id)) {
-          if (c.branch === n.outcome) walk(c, n);
-          else if (c.hypothesis.trim()) notTaken.push({ n: c, via: n });
+        const edges = (out.get(n.id) || []).slice().sort((a, b) => idx.pos[a.to] - idx.pos[b.to]);
+        for (const e of edges) {
+          const c = plan.nodes[e.to];
+          if (e.branch === n.outcome) walk(c);
+          else if (c.hypothesis.trim() && !notTakenMap.has(c.id)) notTakenMap.set(c.id, { n: c, via: n, branch: e.branch });
         }
       };
-      walk(r, null);
+      walk(r);
       chapters.push({ root: r, entries });
     }
+    const notTaken = [...notTakenMap.values()].filter((x) => !seen.has(x.n.id));
     const done = chapters.flatMap((c) => c.entries.filter((e) => e.kind === 'done'));
     const conclusions = done.filter((e) => e.n.conclusion.trim()).map((e) => e.n);
     const flags = [];
@@ -35,8 +45,28 @@
       if (!n.test.lockedAt) flags.push({ n, text: 'the outcome was recorded without a locked prediction' });
       if (n.test.amendments.length) flags.push({ n, text: `the prediction was amended ${n.test.amendments.length} time${n.test.amendments.length > 1 ? 's' : ''} after locking (${n.test.amendments.map((a) => a.reason).join('; ')})` });
     }
-    return { idx, chapters, open, notTaken, conclusions, flags, stats: M.stats(plan) };
+    return { idx, chapters, open, notTaken, conclusions, flags, calibration: calibration(plan), stats: M.stats(plan) };
   }
+
+  /* How often hypotheses held up, by how confident you were before testing.
+   * Only hypotheses with a confidence and a clear result (supported/refuted). */
+  function calibration(plan) {
+    const bands = [
+      { name: 'Confident (70 % or more)', test: (c) => c >= 70, n: 0, s: 0, sum: 0 },
+      { name: 'Unsure (35–65 %)', test: (c) => c > 30 && c < 70, n: 0, s: 0, sum: 0 },
+      { name: 'Doubtful (30 % or less)', test: (c) => c <= 30, n: 0, s: 0, sum: 0 },
+    ];
+    let total = 0;
+    for (const n of Object.values(plan.nodes)) {
+      if (n.confidence == null || (n.outcome !== 'supported' && n.outcome !== 'refuted')) continue;
+      const b = bands.find((x) => x.test(n.confidence));
+      b.n++; b.sum += n.confidence; total++;
+      if (n.outcome === 'supported') b.s++;
+    }
+    return { total, bands: bands.filter((b) => b.n).map((b) => ({ name: b.name, n: b.n, supported: b.s, expected: Math.round(b.sum / b.n) })) };
+  }
+
+  const viaText = (via, L) => via.map((p) => `H${L[p.id]} was ${M.OUTCOME_LABEL[p.outcome].toLowerCase()}`).join(' and ');
 
   const statusWord = (n) => (n.status === 'running' ? 'running' : n.status === 'done' ? 'done, outcome not recorded' : 'planned');
 
@@ -70,7 +100,7 @@
     out.push('<h2>Where we are now</h2>');
     out.push(s.open.length ? `<ul>${s.open.map(({ n, via }) => {
       const t = n.test;
-      return `<li>${lbl(n, 'H')} ${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written yet)</span>'} <i>— ${statusWord(n)}${via ? `, after H${L[via.id]} was ${M.OUTCOME_LABEL[via.outcome].toLowerCase()}` : ''}.</i>
+      return `<li>${lbl(n, 'H')} ${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written yet)</span>'} <i>— ${statusWord(n)}${via.length ? `, after ${viaText(via, L)}` : ''}${n.confidence != null ? `; confidence ${n.confidence} %` : ''}.</i>
         ${t.method.trim() ? `<br><span class="k">Test</span>${txt(sentence(t.method))}` : ''}
         ${t.prediction.trim() ? `<br><span class="k">Prediction</span>${txt(sentence(t.prediction))} ${t.lockedAt ? `<i>(locked ${esc(D(t.lockedAt))})</i>` : '<i>(not locked yet)</i>'}` : ''}
         ${t.estimate.trim() ? `<br><span class="k">Estimate</span>${txt(t.estimate)}` : ''}</li>`;
@@ -78,7 +108,13 @@
 
     if (s.notTaken.length) {
       out.push('<h2>Prepared but not needed</h2><ul>');
-      out.push(s.notTaken.map(({ n, via }) => `<li>${lbl(n, 'H')} ${txt(n.hypothesis)} <i>— would have followed if H${L[via.id]} had been ${n.branch}.</i></li>`).join(''));
+      out.push(s.notTaken.map(({ n, via, branch }) => `<li>${lbl(n, 'H')} ${txt(n.hypothesis)} <i>— would have followed if H${L[via.id]} had been ${branch}.</i></li>`).join(''));
+      out.push('</ul>');
+    }
+    if (s.calibration.total) {
+      out.push('<h2>Confidence and results</h2>');
+      out.push('<p class="meta">How often hypotheses were supported, by how confident you were before the test. Over many tests, a well-calibrated researcher\'s 70 % hypotheses hold about 70 % of the time.</p><ul>');
+      out.push(s.calibration.bands.map((b) => `<li><b>${b.name}:</b> ${b.supported} of ${b.n} supported (${Math.round((b.supported / b.n) * 100)} %; average confidence ${b.expected} %)</li>`).join(''));
       out.push('</ul>');
     }
     if (s.flags.length) {
@@ -91,7 +127,7 @@
 
   function entryHTML(e, lbl, txt, L) {
     const n = e.n, t = n.test;
-    const via = e.via ? `<p class="via">Because H${L[e.via.id]} was ${M.OUTCOME_LABEL[e.via.outcome].toLowerCase()}:</p>` : '';
+    const via = e.via.length ? `<p class="via">Because ${viaText(e.via, L)}:</p>` : '';
     const head = `<h4>${lbl(n, 'H')}${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written)</span>'}</h4>`;
     if (e.kind === 'abandoned') {
       const why = n.notes.trim() || n.conclusion.trim();
@@ -104,6 +140,7 @@
       p.push(`<p><span class="k">Prediction</span>${txt(sentence(t.prediction))}${crit ? ' ' + txt(sentence(crit.charAt(0).toUpperCase() + crit.slice(1))) : ''}
         ${t.lockedAt ? `<i>Locked ${esc(D(t.lockedAt))}.</i>` : '<span class="flag">Not locked before the result.</span>'}</p>`);
     }
+    if (n.confidence != null) p.push(`<p><span class="k">Confidence before</span>${n.confidence} %</p>`);
     p.push(`<p><span class="k">Result</span><span class="res">${M.OUTCOME_LABEL[n.outcome]}</span>${n.concludedAt ? ` <i>(${esc(D(n.concludedAt))})</i>` : ''}</p>`);
     if (n.conclusion.trim()) p.push(`<p><span class="k">C${L[n.id]}</span>${txt(n.conclusion)}</p>`);
     const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
@@ -135,13 +172,14 @@
       for (const e of ch.entries) {
         const n = e.n, t = n.test;
         o.push(`${multi ? '####' : '###'} H${L[n.id]} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
-        if (e.via) o.push(`_Because H${L[e.via.id]} was ${M.OUTCOME_LABEL[e.via.outcome].toLowerCase()}._`, '');
+        if (e.via.length) o.push(`_Because ${viaText(e.via, L)}._`, '');
         if (e.kind === 'abandoned') { o.push(`**Set aside.** ${sentence(n.notes || n.conclusion)}`.trim(), ''); continue; }
         if (t.method.trim()) o.push(`**Test T${L[n.id]}:** ${sentence(t.method)}`, '');
         if (t.prediction.trim()) {
           const crit = [t.supportedIf.trim() && `supported if ${t.supportedIf.trim()}`, t.refutedIf.trim() && `refuted if ${t.refutedIf.trim()}`].filter(Boolean).join('; ');
           o.push(`**Prediction:** ${sentence(t.prediction)}${crit ? ` (${crit})` : ''} ${t.lockedAt ? `_Locked ${D(t.lockedAt)}._` : '_Not locked before the result._'}`, '');
         }
+        if (n.confidence != null) o.push(`**Confidence before:** ${n.confidence} %`, '');
         o.push(`**Result:** ${M.OUTCOME_LABEL[n.outcome]}${n.concludedAt ? ` (${D(n.concludedAt)})` : ''}`, '');
         if (n.conclusion.trim()) o.push(`**C${L[n.id]}:** ${n.conclusion.trim()}`, '');
         const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
@@ -162,7 +200,12 @@
 
     if (s.notTaken.length) {
       o.push('## Prepared but not needed', '');
-      s.notTaken.forEach(({ n, via }) => o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim()} _(would have followed if H${L[via.id]} had been ${n.branch})_`));
+      s.notTaken.forEach(({ n, via, branch }) => o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim()} _(would have followed if H${L[via.id]} had been ${branch})_`));
+      o.push('');
+    }
+    if (s.calibration.total) {
+      o.push('## Confidence and results', '');
+      s.calibration.bands.forEach((b) => o.push(`- **${b.name}:** ${b.supported} of ${b.n} supported (${Math.round((b.supported / b.n) * 100)} %; average confidence ${b.expected} %)`));
       o.push('');
     }
     if (s.flags.length) {

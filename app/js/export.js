@@ -1,0 +1,186 @@
+/* Research Tree — the tree as an image for slides and documents: a plain SVG
+ * (opens in PowerPoint, Keynote, Inkscape, browsers) or a PNG drawn from it.
+ * Same layout as the tree view, always in the light palette, without the
+ * empty-branch placeholders. */
+(function (RT) {
+  'use strict';
+
+  const M = RT.model;
+  const esc = (s) => RT.util.esc(s);
+  const PAL = {
+    bg: '#ffffff', ink: '#1f2328', ink2: '#555d66', ink3: '#8a9099', line: '#d9d5cb', surface2: '#efede7',
+    planned: '#858b94', running: '#2f6fd6', supported: '#2e8b57', refuted: '#c2413b', inconclusive: '#b7791f', abandoned: '#9a9fa6',
+    'planned-bg': '#f0f1f3', 'running-bg': '#e7effc', 'supported-bg': '#e4f3ea', 'refuted-bg': '#fbe9e8', 'inconclusive-bg': '#fbf1dd', 'abandoned-bg': '#f0f0f0',
+  };
+  const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
+  const F = {
+    hyp: `600 13.5px ${FONT}`, line: `12px ${FONT}`, tag: `700 11px ${MONO}`, hid: `700 12px ${MONO}`, badge: `700 10px ${FONT}`,
+  };
+  const HEAD = 26, HYP_LH = 19, LINE_LH = 16, PAD_X = 12;
+
+  let ctx = null;
+  function width(text, font) {
+    ctx = ctx || document.createElement('canvas').getContext('2d');
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  }
+
+  /* Greedy word wrap; the last allowed line ends with … when text is cut. */
+  function wrap(text, font, w, maxLines, indent) {
+    indent = indent || 0;
+    const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const avail = lines.length ? w : w - indent;
+      const t = line ? line + ' ' + word : word;
+      if (!line || width(t, font) <= avail) line = t;
+      else { lines.push(line); line = word; }
+    }
+    if (line) lines.push(line);
+    if (lines.length <= maxLines) return lines;
+    const cut = lines.slice(0, maxLines);
+    let last = cut[maxLines - 1];
+    const avail = maxLines === 1 ? w - indent : w;
+    while (last.length && width(last + '…', font) > avail) last = last.slice(0, -1);
+    cut[maxLines - 1] = last.replace(/\s+$/, '') + '…';
+    return cut;
+  }
+
+  function content(it, plan, idx) {
+    const inner = RT.tree.CARD_W - 4 - PAD_X * 2;
+    if (it.kind === 'question') {
+      const hyp = wrap(plan.question || 'Research question not written yet', F.hyp, inner, 5);
+      return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP_LH + 10 };
+    }
+    const n = it.node, L = idx.label[n.id];
+    const hyp = wrap(n.hypothesis || '(hypothesis not written)', F.hyp, inner, 4);
+    const rows = [];
+    const row = (tag, text, color) => {
+      const ind = tag ? width(tag + ' ', F.tag) + 2 : 0;
+      rows.push({ tag, color, ind, lines: wrap(text, F.line, inner, 2, ind) });
+    };
+    row('T' + L, n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
+    if (n.conclusion.trim()) row('C' + L, n.conclusion, PAL.ink);
+    if (n.links.length) row('', 'also after ' + n.links.map((l) => `H${idx.label[l.from]} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
+    const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
+    return { hyp, rows, h };
+  }
+
+  function edgeStyle(cls) {
+    const b = M.OUTCOMES.find((k) => cls.includes('e-' + k));
+    let color = b ? PAL[b] : PAL.ink3, dash = '', op = 1, sw = 2;
+    if (cls.includes('e-off')) { dash = '4 4'; op = 0.35; sw = 1.4; }
+    else if (cls.includes('e-pending')) { op = 0.7; sw = 1.6; }
+    if (cls.includes('e-root')) { color = PAL.ink3; sw = 1.5; }
+    if (cls.includes('e-link')) dash = '6 4';
+    return { color, dash, op, sw };
+  }
+
+  function build(plan) {
+    const idx = M.index(plan);
+    const { root, items } = RT.tree.build(plan, idx, { stubs: false });
+    for (const it of items) { it.c = content(it, plan, idx); it.h = it.c.h; }
+    const TITLE = 74;
+    const size = RT.tree.place(root, items, TITLE + RT.tree.TOP);
+    const W = Math.max(size.w, 640), H = size.h + 44;
+    const memo = {};
+    const o = [];
+    o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>`);
+    o.push(`<rect width="${W}" height="${H}" fill="${PAL.bg}"/>`);
+    // title and question
+    const title = wrap(plan.title || 'Untitled research plan', `700 20px ${FONT}`, W - 80, 1)[0];
+    o.push(`<text x="40" y="38" font-size="20" font-weight="700" fill="${PAL.ink}">${esc(title)}</text>`);
+    if (plan.question.trim()) {
+      const q = wrap(plan.question, `italic 14px ${FONT}`, W - 80, 1)[0];
+      o.push(`<text x="40" y="60" font-size="14" font-style="italic" fill="${PAL.ink2}">${esc(q)}</text>`);
+    }
+    // level labels
+    for (const l of RT.tree.levelList(plan, idx, items)) {
+      const y = TITLE + 24;
+      const color = l.done ? PAL.supported : PAL.ink3;
+      o.push(`<text x="${l.x}" y="${y}" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="${color}">${esc(l.text.toUpperCase())}</text>`);
+      if (l.pct != null) {
+        const bx = l.x + width(l.text.toUpperCase(), `700 10.5px ${FONT}`) + 8 + 6, bw = RT.tree.CARD_W - (bx - l.x);
+        if (bw > 20) {
+          o.push(`<rect x="${bx}" y="${y - 5}" width="${bw}" height="3" rx="1.5" fill="${PAL.line}"/>`);
+          o.push(`<rect x="${bx}" y="${y - 5}" width="${(bw * l.pct) / 100}" height="3" rx="1.5" fill="${color}"/>`);
+        }
+      }
+    }
+    // edges
+    for (const e of RT.tree.edgeList(plan, items)) {
+      const s = edgeStyle(e.cls);
+      o.push(`<path d="${e.d}" fill="none" stroke="${s.color}" stroke-width="${s.sw}" opacity="${s.op}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`);
+      if (e.dot) {
+        o.push(`<circle cx="${e.dot.x}" cy="${e.dot.y}" r="8" fill="${PAL.bg}" stroke="${s.color}" stroke-width="1.6" opacity="${Math.max(s.op, 0.5)}"/>`);
+        o.push(`<text x="${e.dot.x}" y="${e.dot.y + 3.5}" font-size="10" font-weight="700" text-anchor="middle" fill="${s.color}" opacity="${Math.max(s.op, 0.5)}">${e.dot.icon}</text>`);
+      }
+    }
+    // cards
+    items.forEach((it, i) => {
+      const n = it.node, W2 = RT.tree.CARD_W, h = it.h;
+      const v = n ? M.visual(n) : null;
+      const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
+      const off = n && M.pathState(plan, n, memo) === 'off';
+      o.push(`<g transform="translate(${it.x},${it.y})"${off ? ' opacity="0.5"' : ''}>`);
+      o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="10"/></clipPath>`);
+      o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/><rect width="4" height="${h}" fill="${st}"/></g>`);
+      o.push(`<rect x="0.5" y="0.5" width="${W2 - 1}" height="${h - 1}" rx="10" fill="none" stroke="${PAL.line}"/>`);
+      const id = n ? 'H' + idx.label[n.id] : 'RQ';
+      let hx = 14;
+      o.push(`<text x="${hx}" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${id}</text>`);
+      hx += width(id, F.hid) + 6;
+      if (n && n.test.lockedAt) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
+      if (n && n.confidence != null) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
+      const badge = n ? M.badge(n).toUpperCase() : 'RESEARCH QUESTION';
+      o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
+      let y = HEAD + 8;
+      for (const line of it.c.hyp) {
+        y += HYP_LH;
+        o.push(`<text x="${4 + PAD_X}" y="${y - 5}" font-size="13.5" font-weight="600" fill="${n ? PAL.ink : PAL.ink}"${v === 'abandoned' ? ' text-decoration="line-through"' : ''}>${esc(line)}</text>`);
+      }
+      for (const r of it.c.rows) {
+        y += 5;
+        r.lines.forEach((line, k) => {
+          y += LINE_LH;
+          const x = 4 + PAD_X + (k === 0 ? r.ind : 0);
+          if (k === 0 && r.tag) o.push(`<text x="${4 + PAD_X}" y="${y - 4}" font-family='${MONO}' font-size="11" font-weight="700" fill="${r.tag[0] === 'C' ? st : PAL.ink3}">${r.tag}</text>`);
+          o.push(`<text x="${x}" y="${y - 4}" font-size="12" fill="${r.color}">${esc(line)}</text>`);
+        });
+      }
+      o.push('</g>');
+    });
+    // legend
+    let lx = 40;
+    const ly = H - 20;
+    for (const k of ['planned', 'running', 'supported', 'refuted', 'inconclusive', 'abandoned']) {
+      const t = k[0].toUpperCase() + k.slice(1);
+      o.push(`<rect x="${lx}" y="${ly - 8}" width="9" height="9" rx="2" fill="${PAL[k]}"/><text x="${lx + 14}" y="${ly}" font-size="11" fill="${PAL.ink2}">${t}</text>`);
+      lx += 14 + width(t, `11px ${FONT}`) + 16;
+    }
+    o.push(`<text x="${W - 40}" y="${ly}" font-size="11" text-anchor="end" fill="${PAL.ink3}">${esc(RT.util.date(new Date().toISOString()))} · Research Tree</text>`);
+    o.push('</svg>');
+    return { svg: o.join('\n'), w: W, h: H };
+  }
+
+  async function png(plan) {
+    const { svg, w, h } = build(plan);
+    const scale = Math.min(2, 16000 / Math.max(w, h));
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      const g = c.getContext('2d');
+      g.scale(scale, scale);
+      g.drawImage(img, 0, 0, w, h);
+      return await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  RT.exporter = { svg: (plan) => build(plan).svg, png };
+})(window.RT);

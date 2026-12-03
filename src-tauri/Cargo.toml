@@ -1,0 +1,19 @@
+[package]
+name = "research-tree"
+version = "0.2.0"
+description = "Plan and follow research as a tree of hypotheses"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

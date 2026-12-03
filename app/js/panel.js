@@ -1,12 +1,14 @@
 /* Research Tree — the side panel: edits the research question or the selected
- * hypothesis, its test, outcome, conclusion and evidence. Text fields write to
- * the plan as you type; buttons change the plan and redraw the panel. */
+ * hypothesis, its confidence, test, outcome, conclusion, evidence, parents and
+ * comments. Text fields write to the plan as you type; buttons change the plan
+ * and redraw the panel. */
 (function (RT) {
   'use strict';
 
   const M = RT.model;
   const esc = (s) => RT.util.esc(s);
-  let host = null, h = null;
+  const txt = (s) => esc(s).replace(/\n/g, '<br>');
+  let host = null, h = null, lastSel;
 
   function init(handlers) {
     h = handlers;
@@ -21,9 +23,14 @@
     const plan = h.getPlan(), sel = h.getSelection();
     const n = sel && sel !== 'question' ? plan.nodes[sel] : null;
     const scroll = host.scrollTop;
-    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan, sel === 'question');
+    const draft = host.querySelector('#f-comment');
+    const keep = draft && lastSel === sel ? draft.value : '';
+    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan);
+    const c = host.querySelector('#f-comment');
+    if (c && keep) c.value = keep;
     host.querySelectorAll('textarea').forEach(grow);
-    host.scrollTop = scroll;
+    host.scrollTop = lastSel === sel ? scroll : 0;
+    lastSel = sel;
   }
 
   function focusFirst() {
@@ -31,10 +38,32 @@
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
   }
 
+  function focusComments() {
+    const t = host.querySelector('#f-comment');
+    if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); }
+  }
+
+  /* ---------- comments (on the plan or on one hypothesis) ---------- */
+  function commentsHTML(list) {
+    const open = list.filter((c) => !c.resolved).length;
+    const who = RT.ui.author();
+    return `<div class="section"><h3>Comments${open ? ` <span class="count">${open}</span>` : ''}</h3>
+      ${list.map((c) => `<div class="comment${c.resolved ? ' resolved' : ''}">
+        <div class="c-head"><b>${esc(c.author)}</b><span class="hint">${esc(RT.util.date(c.at, true))}</span><span class="spacer"></span>
+          <button type="button" data-act="c-resolve" data-cid="${c.id}">${c.resolved ? 'Reopen' : 'Resolve'}</button>
+          <button type="button" class="icon" data-act="c-del" data-cid="${c.id}" title="Delete comment" aria-label="Delete comment">✕</button></div>
+        <div class="c-text">${txt(c.text)}</div></div>`).join('')}
+      <textarea id="f-comment" rows="2" placeholder="A question or remark for your supervisor or co-authors…" aria-label="New comment"></textarea>
+      <div class="c-actions"><span class="hint">${who ? `as <a href="#" data-act="c-author">${esc(who)}</a>` : '<a href="#" data-act="c-author">set your name</a>'}</span>
+        <span class="spacer"></span><button type="button" data-act="c-add">Comment</button></div>
+    </div>`;
+  }
+
   /* ---------- the plan itself ---------- */
   function planHTML(plan) {
-    const s = M.stats(plan);
+    const s = M.stats(plan), idx = M.index(plan);
     const stat = (k, label) => `<div class="stat st-${k}"><b>${s[k]}</b><span>${label}</span></div>`;
+    const open = M.openComments(plan).filter((o) => o.node);
     return `<div class="panel-inner">
       <div class="p-kicker">Research plan</div>
       <div class="field"><label for="f-title">Title</label>
@@ -48,12 +77,17 @@
         ${stat('planned', 'planned')}${stat('running', 'running')}${stat('supported', 'supported')}
         ${stat('refuted', 'refuted')}${stat('inconclusive', 'inconclusive')}${stat('abandoned', 'abandoned')}
       </div></div>` : ''}
+      ${open.length ? `<div class="section"><h3>Open comments on hypotheses <span class="count">${open.length}</span></h3>
+        ${open.map(({ node, comment }) => `<div class="c-link"><a href="#" class="linklike" data-act="goto-comments" data-id="${node.id}">H${idx.label[node.id]}</a>
+          <b>${esc(comment.author)}:</b> ${esc(comment.text.length > 90 ? comment.text.slice(0, 90) + '…' : comment.text)}</div>`).join('')}
+      </div>` : ''}
+      ${commentsHTML(plan.comments)}
       <div class="section help"><h3>How it works</h3><ol>
         <li>Each card is a <b>hypothesis</b> (H) with the <b>test</b> (T) that will decide it.</li>
-        <li>Before running the test, write your prediction and what would count as supported or refuted, then <b>lock</b> it. The date is kept.</li>
+        <li>Before running the test, write your prediction, what would count as supported or refuted, and how confident you are, then <b>lock</b> it. The date is kept.</li>
         <li>When the test is done, record the <b>outcome</b> — supported, refuted or inconclusive — and write the <b>conclusion</b> (C).</li>
-        <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it.</li>
-        <li>The path your results actually took becomes the <b>research story</b>.</li>
+        <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it. A hypothesis can also follow from several results.</li>
+        <li>The path your results actually took becomes the <b>research story</b>. <b>History</b> compares the plan with what happened.</li>
       </ol></div>
     </div>`;
   }
@@ -63,6 +97,7 @@
     const idx = M.index(plan), L = idx.label[n.id], t = n.test, locked = !!t.lockedAt;
     const dis = locked ? ' disabled' : '';
     const D = RT.util.date;
+    const short = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
 
     const crumbs = [];
     for (let c = n; c.parentId; c = plan.nodes[c.parentId]) {
@@ -78,13 +113,36 @@
     const chip = (act, v, label, on, colorKey) =>
       `<button type="button" class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}" style="--c:var(--${colorKey});--c-bg:var(--${colorKey}-bg)">${label}</button>`;
 
+    const conf = n.confidence;
+    const confHTML = `<div class="field"><label for="f-conf">Confidence before testing <span class="hint">how likely you think it is true</span></label>
+      ${conf == null
+        ? `<button type="button" data-act="conf-set"${dis}>Set a confidence</button>`
+        : `<div class="conf-row"><span class="hint">unlikely</span><input type="range" id="f-conf" min="0" max="100" step="5" value="${conf}" data-bind="confidence"${dis}><span class="hint">likely</span>
+            <output class="conf-val">${conf} %</output>${locked ? '' : '<button type="button" class="icon" data-act="conf-clear" title="Clear the confidence" aria-label="Clear the confidence">✕</button>'}</div>`}
+    </div>`;
+
     const amends = t.amendments.length ? `<details class="amends"><summary>Amended ${t.amendments.length} time${t.amendments.length > 1 ? 's' : ''} after locking</summary><ul>
-      ${t.amendments.map((a) => `<li><b>${esc(D(a.at, true))}</b> — ${esc(a.reason)}<br><span class="hint">Before: ${esc(a.previous.prediction || '(no prediction)')}</span></li>`).join('')}
+      ${t.amendments.map((a) => `<li><b>${esc(D(a.at, true))}</b> — ${esc(a.reason)}<br><span class="hint">Before: ${esc(a.previous.prediction || '(no prediction)')}${a.previous.confidence != null ? ` · confidence ${a.previous.confidence} %` : ''}</span></li>`).join('')}
     </ul></details>` : '';
 
+    // Follows from: the main parent, then extra links
+    const reach = M.reachable(plan, n.id);
+    const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id));
+    const main = n.parentId
+      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} H${idx.label[n.parentId]} ${n.branch}</span><span class="hint">main parent: places it in the tree</span></div>`
+      : '<div class="nx-row"><span class="hint">A first-level hypothesis: it follows from the research question.</span></div>';
+    const links = n.links.map((l, i) => `<div class="nx-row"><span class="nx-b b-${l.branch}">${M.ICON[l.branch]} H${idx.label[l.from]} ${l.branch}</span>
+      <a href="#" class="linklike" data-act="goto" data-id="${l.from}">show</a><span class="spacer"></span>
+      <button type="button" data-act="link-del" data-i="${i}">Remove</button></div>`).join('');
+    const linkAdd = eligible.length ? `<div class="link-add">
+      <select id="f-link-from" aria-label="Hypothesis">${eligible.map((id) => `<option value="${id}">H${idx.label[id]} — ${esc(short(plan.nodes[id].hypothesis || '(not written)', 40))}</option>`).join('')}</select>
+      <select id="f-link-branch" aria-label="Outcome">${M.OUTCOMES.map((o) => `<option value="${o}">if ${o}</option>`).join('')}</select>
+      <button type="button" data-act="link-add">Add</button></div>` : '';
+
     const kids = idx.children(n.id);
+    const linkedKids = Object.values(plan.nodes).filter((k) => k.links.some((l) => l.from === n.id));
     const next = M.OUTCOMES.map((b) => {
-      const ks = kids.filter((k) => k.branch === b);
+      const ks = kids.filter((k) => k.branch === b).concat(linkedKids.filter((k) => k.links.some((l) => l.from === n.id && l.branch === b)));
       return `<div class="nx-row"><span class="nx-b b-${b}">${M.ICON[b]} If ${b}</span>
         ${ks.map((k) => `<a href="#" class="linklike" data-act="goto" data-id="${k.id}" title="${esc(k.hypothesis)}">H${idx.label[k.id]}</a>`).join(' ')}
         <button type="button" data-act="add-child" data-b="${b}">+ Add</button></div>`;
@@ -96,6 +154,7 @@
       <div class="p-head"><span class="p-id">H${L}</span><span class="p-badge">${M.badge(n)}</span></div>
       <nav class="crumbs">${crumbs.join(' ')}</nav>
       ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
+      ${confHTML}
 
       <div class="section"><h3><span class="tag">T${L}</span>Test</h3>
         ${locked ? `<div class="lockbar">🔒 Prediction locked on ${esc(D(t.lockedAt, true))}<span class="spacer"></span><button type="button" data-act="amend">Amend…</button></div>` : ''}
@@ -106,7 +165,7 @@
         <div class="field"><label for="f-est">Estimate <span class="hint">time, cost, resources</span></label>
           <input type="text" id="f-est" data-bind="test.estimate" value="${esc(t.estimate)}" placeholder="e.g. 2 weeks, €300, the lab's PCR machine"${dis}></div>
         ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
-          <span class="hint">Freezes the test and prediction with today's date, before you run it.</span></div>` : ''}
+          <span class="hint">Freezes the test, prediction and confidence with today's date, before you run it.</span></div>` : ''}
         ${amends}
       </div>
 
@@ -135,6 +194,11 @@
       <div class="section"><h3>Notes</h3>
         <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Problems, ideas, people to ask…">${esc(n.notes)}</textarea></div>
 
+      ${commentsHTML(n.comments)}
+
+      <div class="section"><h3>Follows from</h3>${main}${links}
+        ${linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
+
       <div class="section"><h3>Next hypotheses</h3>${next}</div>
 
       <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete H${L}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
@@ -152,6 +216,14 @@
     if (t.tagName === 'TEXTAREA') grow(t);
     const { plan, n } = current();
     const b = t.dataset.bind;
+    if (b === 'confidence') {
+      if (!n) return;
+      n.confidence = Number(t.value);
+      const out = host.querySelector('.conf-val');
+      if (out) out.textContent = t.value + ' %';
+      h.change({ typing: true });
+      return;
+    }
     if (b) {
       const [head, key] = b.split('.');
       const obj = head === 'plan' ? plan : head === 'test' ? n && n.test : n;
@@ -167,31 +239,66 @@
     }
   }
 
-  function onClick(e) {
+  async function onClick(e) {
     const a = e.target.closest('[data-act]');
     if (!a) return;
     const act = a.dataset.act, v = a.dataset.v;
     const { plan, n } = current();
-    if (act === 'goto') { e.preventDefault(); h.select(a.dataset.id, true); return; }
+    if (a.tagName === 'A') e.preventDefault();
+    if (act === 'goto') { h.select(a.dataset.id, true); return; }
+    if (act === 'goto-comments') { h.select(a.dataset.id, true); focusComments(); return; }
     if (act === 'add-root') { h.addHypothesis(null, null); return; }
+    if (act === 'c-author') { await RT.ui.askAuthor(); render(); return; }
+
+    const list = n ? n.comments : plan.comments;
+    if (act === 'c-add') {
+      const box = host.querySelector('#f-comment');
+      const text = box ? box.value.trim() : '';
+      if (!text) { if (box) box.focus(); return; }
+      const who = RT.ui.author() || await RT.ui.askAuthor();
+      if (!who) return;
+      M.addComment(list, who, text);
+      box.value = '';
+      h.change(); render(); focusComments();
+      return;
+    }
+    if (act === 'c-resolve' || act === 'c-del') {
+      const i = list.findIndex((c) => c.id === a.dataset.cid);
+      if (i < 0) return;
+      if (act === 'c-resolve') list[i].resolved = !list[i].resolved;
+      else list.splice(i, 1);
+      h.change(); render();
+      return;
+    }
     if (!n) return;
+
     switch (act) {
       case 'status': M.setStatus(n, v); break;
       case 'outcome': M.setOutcome(n, v); break;
       case 'lock': M.lock(n); break;
+      case 'conf-set': n.confidence = 50; break;
+      case 'conf-clear': n.confidence = null; break;
       case 'amend': {
-        const r = window.prompt('Why are you changing the locked prediction?\nThis note and the old prediction stay in the record.');
+        const r = await RT.ui.prompt('Why are you changing the locked prediction? This note and the old prediction stay in the record.', { title: 'Amend the prediction', okLabel: 'Unlock' });
         if (r === null) return;
         M.amend(n, r.trim() || '(no reason given)');
         break;
       }
       case 'ev-add': n.evidence.push({ label: '', url: '' }); break;
       case 'ev-del': n.evidence.splice(+a.dataset.i, 1); break;
+      case 'link-add': {
+        const from = host.querySelector('#f-link-from').value, br = host.querySelector('#f-link-branch').value;
+        if (!M.addLink(plan, n, from, br)) { h.toast('That link already exists.'); return; }
+        break;
+      }
+      case 'link-del': n.links.splice(+a.dataset.i, 1); break;
       case 'add-child': h.addHypothesis(n.id, a.dataset.b); return;
       case 'delete': {
-        const L = M.index(plan).label[n.id], d = M.descendants(plan, n.id).length;
-        if (!window.confirm(`Delete H${L}${d ? ` and its ${d} follow-up${d > 1 ? 's' : ''}` : ''}? You can undo this with ⌘Z.`)) return;
-        h.deleteNode(n.id);
+        const L = M.index(plan).label[n.id];
+        const d = M.removeNode(JSON.parse(JSON.stringify(plan)), n.id) - 1;   // follow-ups linked from elsewhere stay
+        const kept = M.descendants(plan, n.id).length - d;
+        const ok = await RT.ui.confirm(`Delete H${L}${d ? ` and ${d} follow-up${d > 1 ? 's' : ''}` : ''}?${kept ? ` ${kept} follow-up${kept > 1 ? 's' : ''} also linked from elsewhere will stay, moved there.` : ''} You can undo this with ⌘Z.`, { title: 'Delete', okLabel: 'Delete', danger: true });
+        if (ok) h.deleteNode(n.id);
         return;
       }
       default: return;
@@ -201,5 +308,5 @@
     if (act === 'ev-add') { const ins = host.querySelectorAll('[data-evf="label"]'); if (ins.length) ins[ins.length - 1].focus(); }
   }
 
-  RT.panel = { init, render, focusFirst };
+  RT.panel = { init, render, focusFirst, focusComments };
 })(window.RT);

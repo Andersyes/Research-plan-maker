@@ -10,6 +10,7 @@
     const nodes = [
       node('ex-light', 1, null, null, {
         hypothesis: 'Plants in greenhouse B receive less light than plants in A.',
+        confidence: 60,
         test: {
           method: 'Measure photosynthetically active radiation (PAR) at canopy height in both greenhouses, every hour from 8:00 to 18:00, for 5 days.',
           prediction: 'The daily light integral (DLI) in B is at least 15 % lower than in A.',
@@ -28,6 +29,7 @@
       }),
       node('ex-nitrogen', 3, 'ex-light', 'refuted', {
         hypothesis: 'Plants in B are short of nitrogen.',
+        confidence: 70,
         test: {
           method: 'Soil test (N, P, K, pH) from 6 pots per greenhouse; leaf chlorophyll with a SPAD meter on 20 plants in each.',
           prediction: 'Lower soil nitrate and lower SPAD readings in B.',
@@ -42,6 +44,7 @@
       }),
       node('ex-clog', 4, 'ex-nitrogen', 'supported', {
         hypothesis: 'The fertigation line in B delivers less fertiliser because its emitters are partly clogged.',
+        confidence: 65,
         test: {
           method: 'Measure the flow of every emitter in both greenhouses over 10 minutes; inspect the filters.',
           prediction: 'Mean emitter flow in B is at least 20 % below A, with visibly clogged emitters.',
@@ -51,9 +54,12 @@
           lockedAt: '2026-09-28T07:50:00.000Z',
         },
         status: 'running',
+        comments: [{ id: 'ex-c1', author: 'Supervisor', at: '2026-09-29T10:15:00.000Z', resolved: false,
+          text: 'Check the dosing pump settings first: it takes ten minutes and could explain everything.' }],
       }),
       node('ex-leach', 5, 'ex-nitrogen', 'supported', {
         hypothesis: 'B\'s watering schedule over-waters the pots and washes the nitrogen out.',
+        links: [{ from: 'ex-clog', branch: 'refuted' }],
         test: {
           method: 'Collect and weigh the drainage water from 6 pots per greenhouse for a week, and test its nitrate.',
           prediction: 'More drainage, and more nitrate in it, in B than in A.',
@@ -61,6 +67,7 @@
       }),
       node('ex-root', 6, null, null, {
         hypothesis: 'A soil-borne root disease slows growth in B.',
+        confidence: 20,
         test: { method: 'Uproot 5 plants per greenhouse and inspect the roots; send samples to the plant clinic if lesions are found.' },
         status: 'abandoned',
         notes: 'A quick inspection of 5 plants showed healthy white roots. Revisit if the nitrogen line of inquiry fails.',
@@ -76,6 +83,21 @@
       seq: nodes.length, nodes: {},
     };
     nodes.forEach((n) => { plan.nodes[n.id] = n; });
+
+    // A snapshot of the plan at kick-off, before any result: History compares it with now.
+    const before = {};
+    for (const n of nodes) {
+      if (n.id === 'ex-clog' || n.id === 'ex-leach') continue;
+      before[n.id] = Object.assign({}, n, {
+        status: 'planned', outcome: null, conclusion: '', concludedAt: null, evidence: [], notes: '', comments: undefined,
+        test: Object.assign({}, n.test, { lockedAt: null }),
+      });
+    }
+    before['ex-light'].test = Object.assign({}, before['ex-light'].test, { lockedAt: '2026-09-01T08:12:00.000Z' });
+    before['ex-light'].status = 'running';
+    before['ex-nitrogen'].test = Object.assign({}, before['ex-nitrogen'].test, { prediction: 'Lower soil nitrate in B.', supportedIf: '', refutedIf: '' });
+    before['ex-nitrogen'].confidence = 50;
+    plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, question: plan.question, context: plan.context, nodes: before } }];
     return RT.model.normalize(plan);
   };
 })(window.RT);
