@@ -72,12 +72,28 @@
         status: 'abandoned',
         notes: 'A quick inspection of 5 plants showed healthy white roots. Revisit if the nitrogen line of inquiry fails.',
       }),
+      // a second research question, studied at the same time: its hypotheses are Q2·H1, Q2·H1.1…
+      node('ex-heat', 7, null, null, {
+        rq: 'q-spring',
+        hypothesis: 'Greenhouse B stays warm enough overnight for lettuce sown in February.',
+        confidence: 70,
+        test: {
+          method: 'Log the air temperature at bench height in B every 15 minutes through two weeks of January.',
+          prediction: 'The night minimum stays above 5 °C on every night.',
+          supportedIf: 'no night below 5 °C', refutedIf: 'two or more nights below 2 °C',
+          estimate: '2 weeks, two data loggers',
+        },
+        status: 'running',
+      }),
     ];
 
     const plan = {
-      format: 'research-tree', version: 1,
+      format: 'research-tree', version: 3,
       title: 'Slow tomatoes in greenhouse B',
-      question: 'Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?',
+      questions: [
+        { id: 'q1', text: 'Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?' },
+        { id: 'q-spring', text: 'Can greenhouse B take the early lettuce crop next spring?' },
+      ],
       context: 'Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.',
       createdAt: '2026-08-28T09:00:00.000Z', updatedAt: '2026-09-28T08:00:00.000Z',
       seq: nodes.length, nodes: {},
@@ -87,7 +103,7 @@
     // A snapshot of the plan at kick-off, before any result: History compares it with now.
     const before = {};
     for (const n of nodes) {
-      if (n.id === 'ex-clog' || n.id === 'ex-leach') continue;
+      if (n.id === 'ex-clog' || n.id === 'ex-leach' || n.id === 'ex-heat') continue;
       before[n.id] = Object.assign({}, n, {
         status: 'planned', outcome: null, conclusion: '', concludedAt: null, evidence: [], notes: '', comments: undefined,
         test: Object.assign({}, n.test, { lockedAt: null }),
@@ -97,7 +113,7 @@
     before['ex-light'].status = 'running';
     before['ex-nitrogen'].test = Object.assign({}, before['ex-nitrogen'].test, { prediction: 'Lower soil nitrate in B.', supportedIf: '', refutedIf: '' });
     before['ex-nitrogen'].confidence = 50;
-    plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, question: plan.question, context: plan.context, nodes: before } }];
+    plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, questions: plan.questions.slice(0, 1), context: plan.context, nodes: before } }];
     return RT.model.normalize(plan);
   };
 })(window.RT);

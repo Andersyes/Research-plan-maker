@@ -25,6 +25,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.62 var(
 .story h2 { font: 700 13px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 40px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .story h3 { font-size: 20px; margin: 30px 0 4px; }
 .rq { font-size: 20px; font-style: italic; margin: 0 0 12px; }
+ol.rqs { list-style: none; padding: 0; margin: 0 0 12px; } ol.rqs li { display: grid; grid-template-columns: 52px 1fr; align-items: baseline; margin: 6px 0; } ol.rqs .rq { margin: 0; font-size: 19px; }
+h3.rq-h { font-size: 21px; margin-top: 34px; } h3.rq-h .lbl { min-width: 0; margin-right: 8px; }
 .meta { font: 13px var(--font); color: var(--ink-3); }
 ol.concl { padding-left: 0; list-style: none; }
 ol.concl li { margin: 10px 0; display: grid; grid-template-columns: 64px 1fr; align-items: baseline; }

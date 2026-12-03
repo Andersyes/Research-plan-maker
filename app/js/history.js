@@ -85,9 +85,9 @@
   }
 
   function compareHTML(c) {
-    const L = c.label, W = c.oldLabel;
-    const lbl = (n) => `<a href="#" class="lbl" data-goto="${n.id}">H${L[n.id]}</a>`;
-    const was = (n) => (W[n.id] && W[n.id] !== L[n.id] ? ` <span class="hint">(was H${W[n.id]})</span>` : '');
+    const T = c.tag, W = c.oldTag;
+    const lbl = (n) => `<a href="#" class="lbl" data-goto="${n.id}">${T(n.id)}</a>`;
+    const was = (n) => (c.oldLabel[n.id] && W(n.id) !== T(n.id) ? ` <span class="hint">(was ${W(n.id)})</span>` : '');
     const vchip = (v) => `<span class="vchip st-${v}">${VLABEL[v]}</span>`;
     const short = (s) => esc(s.length > 140 ? s.slice(0, 140) + '…' : s);
     const o = [];
@@ -123,34 +123,34 @@
     }
     if (c.moved.length) {
       o.push('<h3>Moved</h3><ul class="clist">');
-      o.push(c.moved.map(({ n, o: old }) => `<li>${lbl(n)} now follows ${n.parentId ? `H${L[n.parentId]} if ${n.branch}` : 'the research question'}; it followed ${old.parentId ? `H${W[old.parentId]} if ${old.branch}` : 'the research question'}.</li>`).join(''));
+      o.push(c.moved.map(({ n, o: old }) => `<li>${lbl(n)} now follows ${esc(c.whereNow(n))}; it followed ${esc(c.whereWas(old))}.</li>`).join(''));
       o.push('</ul>');
     }
     if (c.removed.length) {
       o.push('<h3>Removed</h3><ul class="clist">');
-      o.push(c.removed.map((n) => `<li><span class="lbl gone">H${W[n.id]}</span> ${short(n.hypothesis || '(not written)')} <span class="hint">${VLABEL[M.visual(n)].toLowerCase()} when removed</span></li>`).join(''));
+      o.push(c.removed.map((n) => `<li><span class="lbl gone">${W(n.id)}</span> ${short(n.hypothesis || '(not written)')} <span class="hint">${VLABEL[M.visual(n)].toLowerCase()} when removed</span></li>`).join(''));
       o.push('</ul>');
     }
     return o.join('');
   }
 
   function markdown(c) {
-    const L = c.label, W = c.oldLabel;
+    const T = c.tag, W = c.oldTag;
     const o = [`## Since “${c.snap.name}” (${D(c.snap.at)})`, ''];
     for (const m of c.meta) o.push(`- **${m.f}:** ~~${show(m.before)}~~ → ${show(m.after)}`);
     if (c.meta.length) o.push('');
-    if (c.results.length) { o.push('### Results since', ''); c.results.forEach((r) => o.push(`- **H${L[r.n.id]}** ${VLABEL[r.before]} → ${VLABEL[r.after]}: ${r.n.hypothesis}`)); o.push(''); }
-    if (c.added.length) { o.push('### Added', ''); c.added.forEach((n) => o.push(`- **H${L[n.id]}** ${n.hypothesis || '(not written)'}`)); o.push(''); }
+    if (c.results.length) { o.push('### Results since', ''); c.results.forEach((r) => o.push(`- **${T(r.n.id)}** ${VLABEL[r.before]} → ${VLABEL[r.after]}: ${r.n.hypothesis}`)); o.push(''); }
+    if (c.added.length) { o.push('### Added', ''); c.added.forEach((n) => o.push(`- **${T(n.id)}** ${n.hypothesis || '(not written)'}`)); o.push(''); }
     if (c.changed.length) {
       o.push('### Changed', '');
       c.changed.forEach((ch) => {
-        o.push(`- **H${L[ch.n.id]}**${W[ch.n.id] !== L[ch.n.id] ? ` (was H${W[ch.n.id]})` : ''}`);
+        o.push(`- **${T(ch.n.id)}**${W(ch.n.id) !== T(ch.n.id) ? ` (was ${W(ch.n.id)})` : ''}`);
         ch.fields.forEach((f) => o.push(`  - ${f.label}: ~~${fmt(f.f, f.before)}~~ → ${fmt(f.f, f.after)}`));
       });
       o.push('');
     }
-    if (c.moved.length) { o.push('### Moved', ''); c.moved.forEach(({ n }) => o.push(`- **H${L[n.id]}** now follows ${n.parentId ? `H${L[n.parentId]} if ${n.branch}` : 'the research question'}`)); o.push(''); }
-    if (c.removed.length) { o.push('### Removed', ''); c.removed.forEach((n) => o.push(`- ~~H${W[n.id]}~~ ${n.hypothesis || '(not written)'}`)); o.push(''); }
+    if (c.moved.length) { o.push('### Moved', ''); c.moved.forEach(({ n }) => o.push(`- **${T(n.id)}** now follows ${c.whereNow(n)}`)); o.push(''); }
+    if (c.removed.length) { o.push('### Removed', ''); c.removed.forEach((n) => o.push(`- ~~${W(n.id)}~~ ${n.hypothesis || '(not written)'}`)); o.push(''); }
     return o.join('\n');
   }
 

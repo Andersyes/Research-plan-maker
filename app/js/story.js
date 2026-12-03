@@ -35,7 +35,7 @@
         }
       };
       walk(r);
-      chapters.push({ root: r, entries });
+      chapters.push({ root: r, rq: idx.rq[r.id], entries });
     }
     const notTaken = [...notTakenMap.values()].filter((x) => !seen.has(x.n.id));
     const done = chapters.flatMap((c) => c.entries.filter((e) => e.kind === 'done'));
@@ -66,21 +66,23 @@
     return { total, bands: bands.filter((b) => b.n).map((b) => ({ name: b.name, n: b.n, supported: b.s, expected: Math.round(b.sum / b.n) })) };
   }
 
-  const viaText = (via, L) => via.map((p) => `H${L[p.id]} was ${M.OUTCOME_LABEL[p.outcome].toLowerCase()}`).join(' and ');
+  const viaText = (via, T) => via.map((p) => `${T(p.id)} was ${M.OUTCOME_LABEL[p.outcome].toLowerCase()}`).join(' and ');
 
   const statusWord = (n) => (n.status === 'running' ? 'running' : n.status === 'done' ? 'done, outcome not recorded' : 'planned');
 
   /* ---------- HTML ---------- */
   /* opts.static: plain labels instead of links into the tree (shared pages). */
   function html(plan, opts) {
-    const s = collect(plan), L = s.idx.label;
+    const s = collect(plan), T = s.idx.tag;
     const lbl = opts && opts.static
-      ? (n, p) => `<span class="lbl">${p}${L[n.id]}</span>`
-      : (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${p}${L[n.id]}</a>`;
+      ? (n, p) => `<span class="lbl">${T(n.id, p)}</span>`
+      : (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${T(n.id, p)}</a>`;
     const txt = (t) => esc(t).replace(/\n/g, '<br>');
     const out = [];
+    const qs = plan.questions, multiQ = qs.length > 1;
     out.push(`<h1>${esc(plan.title || 'Untitled research plan')}</h1>`);
-    out.push(plan.question.trim() ? `<p class="rq">${txt(plan.question)}</p>` : '<p class="empty">No research question yet.</p>');
+    if (!multiQ) out.push(qs[0].text.trim() ? `<p class="rq">${txt(qs[0].text)}</p>` : '<p class="empty">No research question yet.</p>');
+    else out.push(`<ol class="rqs">${qs.map((q, i) => `<li><span class="lbl">RQ${i + 1}</span><span class="rq">${q.text.trim() ? txt(q.text) : '<span class="empty">(not written yet)</span>'}</span></li>`).join('')}</ol>`);
     if (plan.context.trim()) out.push(`<p>${txt(plan.context)}</p>`);
     out.push(`<p class="meta">${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${esc(RT.util.date(new Date().toISOString()))}</p>`);
 
@@ -90,20 +92,24 @@
       : '<p class="empty">No conclusions yet. They appear here as tests are completed.</p>');
 
     out.push('<h2>The story</h2>');
-    const multi = s.chapters.length > 1;
     let any = false;
-    for (const ch of s.chapters) {
-      if (!ch.entries.length) continue;
+    for (const q of qs) {
+      const chs = s.chapters.filter((c) => c.rq === q.id && c.entries.length);
+      if (!chs.length) continue;
       any = true;
-      if (multi) out.push(`<h3>Line of inquiry ${L[ch.root.id]}</h3>`);
-      for (const e of ch.entries) out.push(entryHTML(e, lbl, txt, L));
+      if (multiQ) out.push(`<h3 class="rq-h"><span class="lbl">${M.rqLabel(plan, q.id)}</span>${q.text.trim() ? txt(q.text) : ''}</h3>`);
+      const multi = s.chapters.filter((c) => c.rq === q.id).length > 1;
+      for (const ch of chs) {
+        if (multi) out.push(`<h3>Line of inquiry ${T(ch.root.id)}</h3>`);
+        for (const e of ch.entries) out.push(entryHTML(e, lbl, txt, T));
+      }
     }
     if (!any) out.push('<p class="empty">The story starts when the first test has a result.</p>');
 
     out.push('<h2>Where we are now</h2>');
     out.push(s.open.length ? `<ul>${s.open.map(({ n, via }) => {
       const t = n.test;
-      return `<li>${lbl(n, 'H')} ${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written yet)</span>'} <i>— ${statusWord(n)}${via.length ? `, after ${viaText(via, L)}` : ''}${n.confidence != null ? `; confidence ${n.confidence} %` : ''}.</i>
+      return `<li>${lbl(n, 'H')} ${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written yet)</span>'} <i>— ${statusWord(n)}${via.length ? `, after ${viaText(via, T)}` : ''}${n.confidence != null ? `; confidence ${n.confidence} %` : ''}.</i>
         ${t.method.trim() ? `<br><span class="k">Test</span>${txt(sentence(t.method))}` : ''}
         ${t.prediction.trim() ? `<br><span class="k">Prediction</span>${txt(sentence(t.prediction))} ${t.lockedAt ? `<i>(locked ${esc(D(t.lockedAt))})</i>` : '<i>(not locked yet)</i>'}` : ''}
         ${t.estimate.trim() ? `<br><span class="k">Estimate</span>${txt(t.estimate)}` : ''}</li>`;
@@ -111,7 +117,7 @@
 
     if (s.notTaken.length) {
       out.push('<h2>Prepared but not needed</h2><ul>');
-      out.push(s.notTaken.map(({ n, via, branch }) => `<li>${lbl(n, 'H')} ${txt(n.hypothesis)} <i>— would have followed if H${L[via.id]} had been ${branch}.</i></li>`).join(''));
+      out.push(s.notTaken.map(({ n, via, branch }) => `<li>${lbl(n, 'H')} ${txt(n.hypothesis)} <i>— would have followed if ${T(via.id)} had been ${branch}.</i></li>`).join(''));
       out.push('</ul>');
     }
     if (s.calibration.total) {
@@ -128,16 +134,16 @@
     return out.join('\n');
   }
 
-  function entryHTML(e, lbl, txt, L) {
+  function entryHTML(e, lbl, txt, T) {
     const n = e.n, t = n.test;
-    const via = e.via.length ? `<p class="via">Because ${viaText(e.via, L)}:</p>` : '';
+    const via = e.via.length ? `<p class="via">Because ${viaText(e.via, T)}:</p>` : '';
     const head = `<h4>${lbl(n, 'H')}${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written)</span>'}</h4>`;
     if (e.kind === 'abandoned') {
       const why = n.notes.trim() || n.conclusion.trim();
       return `<div class="st-entry st-abandoned">${via}${head}<p><span class="res">Set aside.</span> ${why ? txt(sentence(why)) : ''}</p></div>`;
     }
     const p = [];
-    if (t.method.trim()) p.push(`<p><span class="k">Test T${L[n.id]}</span>${txt(sentence(t.method))}</p>`);
+    if (t.method.trim()) p.push(`<p><span class="k">Test ${T(n.id, 'T')}</span>${txt(sentence(t.method))}</p>`);
     if (t.prediction.trim()) {
       const crit = [t.supportedIf.trim() && `supported if ${t.supportedIf.trim()}`, t.refutedIf.trim() && `refuted if ${t.refutedIf.trim()}`].filter(Boolean).join('; ');
       p.push(`<p><span class="k">Prediction</span>${txt(sentence(t.prediction))}${crit ? ' ' + txt(sentence(crit.charAt(0).toUpperCase() + crit.slice(1))) : ''}
@@ -145,7 +151,7 @@
     }
     if (n.confidence != null) p.push(`<p><span class="k">Confidence before</span>${n.confidence} %</p>`);
     p.push(`<p><span class="k">Result</span><span class="res">${M.OUTCOME_LABEL[n.outcome]}</span>${n.concludedAt ? ` <i>(${esc(D(n.concludedAt))})</i>` : ''}</p>`);
-    if (n.conclusion.trim()) p.push(`<p><span class="k">C${L[n.id]}</span>${txt(n.conclusion)}</p>`);
+    if (n.conclusion.trim()) p.push(`<p><span class="k">${T(n.id, 'C')}</span>${txt(n.conclusion)}</p>`);
     const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
     if (ev.length) p.push(`<p><span class="k">Evidence</span>${ev.map((x) => /^https?:\/\//i.test(x.url)
       ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label || x.url)}</a>`
@@ -155,45 +161,50 @@
 
   /* ---------- Markdown ---------- */
   function markdown(plan) {
-    const s = collect(plan), L = s.idx.label;
+    const s = collect(plan), T = s.idx.tag;
     const o = [];
+    const qs = plan.questions, multiQ = qs.length > 1;
     o.push(`# ${plan.title || 'Untitled research plan'}`, '');
-    if (plan.question.trim()) o.push(`**Research question:** ${plan.question.trim()}`, '');
+    if (!multiQ) { if (qs[0].text.trim()) o.push(`**Research question:** ${qs[0].text.trim()}`, ''); }
+    else { o.push('**Research questions:**', ''); qs.forEach((q, i) => o.push(`${i + 1}. ${q.text.trim() || '(not written yet)'}`)); o.push(''); }
     if (plan.context.trim()) o.push(plan.context.trim(), '');
     o.push(`_${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${D(new Date().toISOString())} with Research Tree_`, '');
 
     o.push('## What we have learned', '');
-    if (s.conclusions.length) s.conclusions.forEach((n) => o.push(`- **C${L[n.id]}** — ${n.conclusion.trim()}`));
+    if (s.conclusions.length) s.conclusions.forEach((n) => o.push(`- **${T(n.id, 'C')}** — ${n.conclusion.trim()}`));
     else o.push('_No conclusions yet._');
     o.push('');
 
     o.push('## The story', '');
-    const multi = s.chapters.length > 1;
-    for (const ch of s.chapters) {
-      if (!ch.entries.length) continue;
-      if (multi) o.push(`### Line of inquiry ${L[ch.root.id]}`, '');
+    for (const q of qs) {
+     const all = s.chapters.filter((c) => c.rq === q.id), multi = all.length > 1;
+     const chs = all.filter((c) => c.entries.length);
+     if (chs.length && multiQ) o.push(`### ${M.rqLabel(plan, q.id)}: ${q.text.trim() || '(not written yet)'}`, '');
+     for (const ch of chs) {
+      if (multi) o.push(`${multiQ ? '####' : '###'} Line of inquiry ${T(ch.root.id)}`, '');
       for (const e of ch.entries) {
         const n = e.n, t = n.test;
-        o.push(`${multi ? '####' : '###'} H${L[n.id]} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
-        if (e.via.length) o.push(`_Because ${viaText(e.via, L)}._`, '');
+        o.push(`${'#'.repeat(3 + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id)} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
+        if (e.via.length) o.push(`_Because ${viaText(e.via, T)}._`, '');
         if (e.kind === 'abandoned') { o.push(`**Set aside.** ${sentence(n.notes || n.conclusion)}`.trim(), ''); continue; }
-        if (t.method.trim()) o.push(`**Test T${L[n.id]}:** ${sentence(t.method)}`, '');
+        if (t.method.trim()) o.push(`**Test ${T(n.id, 'T')}:** ${sentence(t.method)}`, '');
         if (t.prediction.trim()) {
           const crit = [t.supportedIf.trim() && `supported if ${t.supportedIf.trim()}`, t.refutedIf.trim() && `refuted if ${t.refutedIf.trim()}`].filter(Boolean).join('; ');
           o.push(`**Prediction:** ${sentence(t.prediction)}${crit ? ` (${crit})` : ''} ${t.lockedAt ? `_Locked ${D(t.lockedAt)}._` : '_Not locked before the result._'}`, '');
         }
         if (n.confidence != null) o.push(`**Confidence before:** ${n.confidence} %`, '');
         o.push(`**Result:** ${M.OUTCOME_LABEL[n.outcome]}${n.concludedAt ? ` (${D(n.concludedAt)})` : ''}`, '');
-        if (n.conclusion.trim()) o.push(`**C${L[n.id]}:** ${n.conclusion.trim()}`, '');
+        if (n.conclusion.trim()) o.push(`**${T(n.id, 'C')}:** ${n.conclusion.trim()}`, '');
         const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
         if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
       }
+     }
     }
 
     o.push('## Where we are now', '');
     if (s.open.length) s.open.forEach(({ n }) => {
       const t = n.test;
-      o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim() || '(hypothesis not written yet)'} _(${statusWord(n)})_`);
+      o.push(`- **${T(n.id)}** — ${n.hypothesis.trim() || '(hypothesis not written yet)'} _(${statusWord(n)})_`);
       if (t.method.trim()) o.push(`  - Test: ${sentence(t.method)}`);
       if (t.prediction.trim()) o.push(`  - Prediction: ${sentence(t.prediction)} ${t.lockedAt ? `_(locked ${D(t.lockedAt)})_` : '_(not locked yet)_'}`);
       if (t.estimate.trim()) o.push(`  - Estimate: ${t.estimate.trim()}`);
@@ -203,7 +214,7 @@
 
     if (s.notTaken.length) {
       o.push('## Prepared but not needed', '');
-      s.notTaken.forEach(({ n, via, branch }) => o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim()} _(would have followed if H${L[via.id]} had been ${branch})_`));
+      s.notTaken.forEach(({ n, via, branch }) => o.push(`- **${T(n.id)}** — ${n.hypothesis.trim()} _(would have followed if ${T(via.id)} had been ${branch})_`));
       o.push('');
     }
     if (s.calibration.total) {
@@ -213,7 +224,7 @@
     }
     if (s.flags.length) {
       o.push('## Notes on the record', '');
-      s.flags.forEach((f) => o.push(`- **H${L[f.n.id]}**: ${f.text}.`));
+      s.flags.forEach((f) => o.push(`- **${T(f.n.id)}**: ${f.text}.`));
       o.push('');
     }
     return o.join('\n');

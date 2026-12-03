@@ -1,6 +1,7 @@
 /* Research Tree — data model.
- * A plan is one JSON object: a research question, and hypotheses stored flat
- * in `nodes`. Each hypothesis has one main parent (`parentId` + `branch`, the
+ * A plan is one JSON object: one or more research questions (`questions`,
+ * studied in parallel), and hypotheses stored flat in `nodes`. A first-level
+ * hypothesis names its question in `rq`. Each hypothesis has one main parent (`parentId` + `branch`, the
  * parent's outcome that leads to it), which places it in the tree and gives it
  * its ID, and may have more parents in `links` (the graph case: two lines of
  * inquiry meeting on the same hypothesis). IDs shown to the user (H1.2, T1.2,
@@ -11,7 +12,17 @@ window.RT = window.RT || {};
   'use strict';
 
   const FORMAT = 'research-tree';
-  const VERSION = 2;
+  const VERSION = 3;
+  const FONTS = ['serif', 'sans', 'rounded', 'mono'];
+  /* The tree's font: a CSS stack for the screen, SVG and PNG, and one font
+   * that PowerPoint and Keynote have on macOS and Windows. */
+  const FONT_STACK = {
+    serif: { label: 'Serif', css: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif', office: 'Georgia' },
+    sans: { label: 'Sans serif', css: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', office: 'Calibri' },
+    rounded: { label: 'Rounded', css: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, "Varela Round", system-ui, sans-serif', office: 'Arial Rounded MT Bold' },
+    mono: { label: 'Monospace', css: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace', office: 'Consolas' },
+  };
+  const fontOf = (plan) => FONT_STACK[plan && plan.font] || FONT_STACK.serif;
   const OUTCOMES = ['supported', 'refuted', 'inconclusive'];
   const SLOT = { supported: 1, refuted: 2, inconclusive: 3 };
   const OUTCOME_LABEL = { supported: 'Supported', refuted: 'Refuted', inconclusive: 'Inconclusive' };
@@ -32,7 +43,7 @@ window.RT = window.RT || {};
     const t = now();
     return {
       format: FORMAT, version: VERSION,
-      title: 'Untitled research plan', question: '', context: '',
+      title: 'Untitled research plan', questions: [{ id: 'q1', text: '' }], context: '', font: 'serif',
       createdAt: t, updatedAt: t, seq: 0,
       comments: [], snapshots: [], nodes: {},
     };
@@ -40,7 +51,7 @@ window.RT = window.RT || {};
 
   function makeNode(id, parentId, branch, seq) {
     return {
-      id, parentId, branch, seq, links: [],
+      id, parentId, branch, rq: null, seq, links: [],
       hypothesis: '', confidence: null, test: emptyTest(),
       status: 'planned', outcome: null,
       conclusion: '', concludedAt: null,
@@ -48,14 +59,47 @@ window.RT = window.RT || {};
     };
   }
 
-  function addHypothesis(plan, parentId, branch) {
+  /* A follow-up (parentId + branch), or a first-level hypothesis of question `rq`. */
+  function addHypothesis(plan, parentId, branch, rq) {
     if (parentId && !plan.nodes[parentId]) throw new Error('Unknown parent ' + parentId);
     if (parentId && !OUTCOMES.includes(branch)) throw new Error('A follow-up needs an outcome branch');
     const seq = ++plan.seq;
     const id = 'h' + seq + '-' + Math.random().toString(36).slice(2, 6);
     const n = makeNode(id, parentId || null, parentId ? branch : null, seq);
+    if (!parentId) n.rq = question(plan, rq) ? rq : plan.questions[0].id;
     plan.nodes[id] = n;
     return n;
+  }
+
+  /* ---------- research questions ---------- */
+  const question = (plan, id) => (plan.questions || []).find((q) => q.id === id) || null;
+
+  /* The question a hypothesis belongs to (through its main parents). */
+  function rqOf(plan, n) {
+    let c = n;
+    for (let i = 0; c && c.parentId && plan.nodes[c.parentId] && i < 10000; i++) c = plan.nodes[c.parentId];
+    return c && question(plan, c.rq) ? c.rq : plan.questions[0].id;
+  }
+
+  function addQuestion(plan) {
+    const q = { id: rid('q'), text: '' };
+    plan.questions.push(q);
+    return q;
+  }
+
+  /* Removes a question and its hypotheses. Returns how many were deleted. */
+  function removeQuestion(plan, id) {
+    if (plan.questions.length < 2 || !question(plan, id)) return 0;
+    let count = 0;
+    for (const n of Object.values(plan.nodes)) if (!n.parentId && n.rq === id && plan.nodes[n.id]) count += removeNode(plan, n.id);
+    plan.questions = plan.questions.filter((q) => q.id !== id);
+    return count;
+  }
+
+  /* "RQ" with one question, "RQ1", "RQ2"… with several. */
+  function rqLabel(plan, id) {
+    if (plan.questions.length < 2) return 'RQ';
+    return 'RQ' + (plan.questions.findIndex((q) => q.id === id) + 1);
   }
 
   /* ---------- graph ---------- */
@@ -138,6 +182,9 @@ window.RT = window.RT || {};
   /* Children sorted by outcome slot, then creation order; labels by path:
    * H1 → H1.1 (if supported), H1.2 (if refuted), H1.3 (if inconclusive);
    * two follow-ups on the same outcome get letters: H1.2a, H1.2b.
+   * Each research question is numbered from H1; the hypotheses of the second
+   * question and after carry its number: Q2·H1.1. `label` is the number
+   * (1.2a), `tag(id, 'H'|'T'|'C')` the full label (Q2·H1.2a).
    * `order` lists the ids depth first, for sorting lists the way the tree reads. */
   function index(plan) {
     const kids = new Map();
@@ -146,11 +193,14 @@ window.RT = window.RT || {};
       if (n.parentId && plan.nodes[n.parentId]) { if (!kids.has(n.parentId)) kids.set(n.parentId, []); kids.get(n.parentId).push(n); }
       else roots.push(n);
     }
-    roots.sort((a, b) => a.seq - b.seq);
+    const qs = plan.questions && plan.questions.length ? plan.questions : [{ id: null }];
+    const qpos = (n) => Math.max(0, qs.findIndex((q) => q.id === n.rq));
+    roots.sort((a, b) => (qpos(a) - qpos(b)) || (a.seq - b.seq));
     for (const arr of kids.values()) arr.sort((a, b) => (SLOT[a.branch] - SLOT[b.branch]) || (a.seq - b.seq));
-    const label = {}, depth = {}, order = [];
+    const label = {}, depth = {}, order = [], pre = {}, rq = {};
+    let prefix = '', qid = null;
     const assign = (n, num, d) => {
-      label[n.id] = num; depth[n.id] = d; order.push(n.id);
+      label[n.id] = num; depth[n.id] = d; order.push(n.id); pre[n.id] = prefix; rq[n.id] = qid;
       const arr = kids.get(n.id) || [];
       const count = {}, seen = {};
       arr.forEach((k) => { count[k.branch] = (count[k.branch] || 0) + 1; });
@@ -160,10 +210,16 @@ window.RT = window.RT || {};
         assign(k, num + '.' + SLOT[k.branch] + letter, d + 1);
       });
     };
-    roots.forEach((r, i) => assign(r, String(i + 1), 1));
+    const byQ = new Map(qs.map((q) => [q.id, []]));
+    for (const r of roots) byQ.get(qs[qpos(r)].id).push(r);
+    qs.forEach((q, qi) => {
+      prefix = qi ? `Q${qi + 1}·` : ''; qid = q.id;
+      byQ.get(q.id).forEach((r, i) => assign(r, String(i + 1), 1));
+    });
     const pos = {};
     order.forEach((id, i) => { pos[id] = i; });
-    return { roots, children: (id) => kids.get(id) || [], label, depth, order, pos };
+    const tag = (id, letter) => (label[id] == null ? '?' : pre[id] + (letter || 'H') + label[id]);
+    return { roots, rootsOf: (q) => byQ.get(q) || [], children: (id) => kids.get(id) || [], label, tag, rq, depth, order, pos };
   }
 
   /* 'path': the results lead here. 'pending': a parent is not tested yet.
@@ -260,7 +316,7 @@ window.RT = window.RT || {};
       delete c.comments; delete c.collapsed;
       nodes[n.id] = c;
     }
-    const s = { id: rid('s'), name, at: now(), data: { title: plan.title, question: plan.question, context: plan.context, nodes } };
+    const s = { id: rid('s'), name, at: now(), data: { title: plan.title, questions: clone(plan.questions), context: plan.context, nodes } };
     plan.snapshots.push(s);
     return s;
   }
@@ -275,7 +331,7 @@ window.RT = window.RT || {};
 
   function compare(plan, snap) {
     const old = snap.data;
-    const cur = index(plan), was = index({ nodes: old.nodes });
+    const cur = index(plan), was = index({ nodes: old.nodes, questions: old.questions });
     const added = [], removed = [], changed = [], results = [], moved = [];
     for (const id of cur.order) {
       const n = plan.nodes[id], o = old.nodes[id];
@@ -285,13 +341,26 @@ window.RT = window.RT || {};
         .map(([f, label]) => ({ f, label, before: field(o, f), after: field(n, f) }));
       if (fields.length) changed.push({ n, o, fields });
       if (visual(o) !== visual(n)) results.push({ n, o, before: visual(o), after: visual(n) });
-      if (o.parentId !== n.parentId || o.branch !== n.branch) moved.push({ n, o });
+      if (o.parentId !== n.parentId || o.branch !== n.branch || (!n.parentId && o.rq !== n.rq)) moved.push({ n, o });
     }
     for (const id of was.order) if (!plan.nodes[id]) removed.push(old.nodes[id]);
-    const meta = ['title', 'question', 'context']
+    const meta = ['title', 'context']
       .filter((k) => (old[k] || '') !== (plan[k] || ''))
       .map((k) => ({ f: k, before: old[k] || '', after: plan[k] || '' }));
-    return { snap, added, removed, changed, results, moved, meta, label: cur.label, oldLabel: was.label };
+    // research questions, matched by id
+    const oldQ = old.questions || [];
+    const qname = (list, id) => (list.length < 2 ? 'research question' : 'research question ' + (list.findIndex((q) => q.id === id) + 1));
+    for (const q of plan.questions) {
+      const o = oldQ.find((x) => x.id === q.id);
+      if (!o) meta.push({ f: qname(plan.questions, q.id) + ' (added)', before: '', after: q.text });
+      else if (o.text !== q.text) meta.push({ f: qname(plan.questions, q.id), before: o.text, after: q.text });
+    }
+    for (const o of oldQ) if (!question(plan, o.id)) meta.push({ f: qname(oldQ, o.id) + ' (removed)', before: o.text, after: '' });
+    const where = (ix, list, n) => (n.parentId ? `${ix.tag(n.parentId)} if ${n.branch}` : (list.length < 2 ? 'the research question' : 'RQ' + (Math.max(0, list.findIndex((q) => q.id === n.rq)) + 1)));
+    return {
+      snap, added, removed, changed, results, moved, meta, label: cur.label, oldLabel: was.label, tag: cur.tag, oldTag: was.tag,
+      whereNow: (n) => where(cur, plan.questions, n), whereWas: (n) => where(was, oldQ, n),
+    };
   }
 
   /* ---------- reading files ---------- */
@@ -304,6 +373,7 @@ window.RT = window.RT || {};
 
   function normNode(id, r, fallbackDate) {
     const n = makeNode(id, r.parentId || null, OUTCOMES.includes(r.branch) ? r.branch : null, Number(r.seq) || 0);
+    n.rq = typeof r.rq === 'string' ? r.rq : null;
     n.hypothesis = str(r.hypothesis);
     const c = Number(r.confidence);
     n.confidence = r.confidence == null || r.confidence === '' || isNaN(c) ? null : Math.max(0, Math.min(100, Math.round(c)));
@@ -328,8 +398,23 @@ window.RT = window.RT || {};
     return n;
   }
 
-  /* Fills what is missing and repairs broken parents, loops and links. */
-  function normNodes(src, fallbackDate) {
+  /* Questions from a file: `questions` (version 3) or `question` (1 and 2). */
+  function normQuestions(raw) {
+    const seen = new Set(), out = [];
+    const list = Array.isArray(raw.questions) ? raw.questions : [{ id: 'q1', text: str(raw.question) }];
+    for (const q of list) {
+      if (!q || typeof q !== 'object') continue;
+      let id = typeof q.id === 'string' && q.id ? q.id : rid('q');
+      if (seen.has(id)) id = rid('q');
+      seen.add(id);
+      out.push({ id, text: str(q.text) });
+    }
+    return out.length ? out : [{ id: 'q1', text: '' }];
+  }
+
+  /* Fills what is missing and repairs broken parents, loops and links.
+   * First-level hypotheses with no known question go to the first one. */
+  function normNodes(src, fallbackDate, questions) {
     const nodes = {};
     let maxSeq = 0;
     for (const id of Object.keys(src && typeof src === 'object' ? src : {})) {
@@ -349,6 +434,11 @@ window.RT = window.RT || {};
         if (seen.has(c.parentId)) { c.parentId = null; c.branch = null; break; }
         seen.add(c.parentId);
       }
+    }
+    const qids = (questions || []).map((q) => q.id);
+    for (const n of all) {
+      if (n.parentId) n.rq = null;
+      else if (!qids.includes(n.rq)) n.rq = qids[0] || null;
     }
     const view = { nodes };
     for (const n of all) {
@@ -370,18 +460,22 @@ window.RT = window.RT || {};
     if (raw.format !== FORMAT) throw new Error('this file is not a Research Tree plan');
     if (Number(raw.version) > VERSION) throw new Error('this plan was saved by a newer version of Research Tree');
     const p = newPlan();
-    for (const k of ['title', 'question', 'context', 'createdAt', 'updatedAt']) if (typeof raw[k] === 'string') p[k] = raw[k];
-    const { nodes, maxSeq } = normNodes(raw.nodes, p.createdAt);
+    for (const k of ['title', 'context', 'createdAt', 'updatedAt']) if (typeof raw[k] === 'string') p[k] = raw[k];
+    p.questions = normQuestions(raw);
+    p.font = FONTS.includes(raw.font) ? raw.font : 'serif';
+    const { nodes, maxSeq } = normNodes(raw.nodes, p.createdAt, p.questions);
     p.nodes = nodes;
     p.seq = Math.max(maxSeq, Number(raw.seq) || 0);
     p.comments = normComments(raw.comments);
     p.snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.filter((s) => s && s.data).map((s) => {
       const d = s.data;
-      const nodes = normNodes(d.nodes, p.createdAt).nodes;
+      const questions = normQuestions(d);
+      if (!Array.isArray(d.questions)) questions[0].id = p.questions[0].id; // older files: the one question is the first one now
+      const nodes = normNodes(d.nodes, p.createdAt, questions).nodes;
       for (const n of Object.values(nodes)) { delete n.comments; delete n.collapsed; } // as takeSnapshot stores them
       return {
         id: typeof s.id === 'string' ? s.id : rid('s'), name: str(s.name) || 'Snapshot', at: typeof s.at === 'string' ? s.at : p.createdAt,
-        data: { title: str(d.title), question: str(d.question), context: str(d.context), nodes },
+        data: { title: str(d.title), questions, context: str(d.context), nodes },
       };
     }) : [];
     return p;
@@ -429,7 +523,8 @@ window.RT = window.RT || {};
 
   RT.util = util;
   RT.model = {
-    FORMAT, VERSION, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
+    FORMAT, VERSION, FONTS, FONT_STACK, fontOf, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
+    question, rqOf, addQuestion, removeQuestion, rqLabel,
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink,
     setStatus, setOutcome, lock, amend, stats,

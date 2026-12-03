@@ -12,11 +12,12 @@
     planned: '#858b94', running: '#2f6fd6', supported: '#2e8b57', refuted: '#c2413b', inconclusive: '#b7791f', abandoned: '#9a9fa6',
     'planned-bg': '#f0f1f3', 'running-bg': '#e7effc', 'supported-bg': '#e4f3ea', 'refuted-bg': '#fbe9e8', 'inconclusive-bg': '#fbf1dd', 'abandoned-bg': '#f0f0f0',
   };
-  const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
   const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
-  const F = {
-    hyp: `600 13.5px ${FONT}`, line: `12px ${FONT}`, tag: `700 11px ${MONO}`, hid: `700 12px ${MONO}`, badge: `700 10px ${FONT}`,
-  };
+  let FONT = '', F = {};
+  function useFont(plan) {   // the plan's tree font
+    FONT = M.fontOf(plan).css;
+    F = { hyp: `600 13.5px ${FONT}`, line: `12px ${FONT}`, tag: `700 11px ${MONO}`, hid: `700 12px ${MONO}`, badge: `700 10px ${FONT}` };
+  }
   const HEAD = 26, HYP_LH = 19, LINE_LH = 16, PAD_X = 12;
 
   let ctx = null;
@@ -51,19 +52,19 @@
   function content(it, plan, idx) {
     const inner = RT.tree.CARD_W - 4 - PAD_X * 2;
     if (it.kind === 'question') {
-      const hyp = wrap(plan.question || 'Research question not written yet', F.hyp, inner, 5);
+      const hyp = wrap(it.q.text || 'Research question not written yet', F.hyp, inner, 5);
       return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP_LH + 10 };
     }
-    const n = it.node, L = idx.label[n.id];
+    const n = it.node, T = (l) => idx.tag(n.id, l);
     const hyp = wrap(n.hypothesis || '(hypothesis not written)', F.hyp, inner, 4);
     const rows = [];
     const row = (tag, text, color) => {
       const ind = tag ? width(tag + ' ', F.tag) + 2 : 0;
       rows.push({ tag, color, ind, lines: wrap(text, F.line, inner, 2, ind) });
     };
-    row('T' + L, n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
-    if (n.conclusion.trim()) row('C' + L, n.conclusion, PAL.ink);
-    if (n.links.length) row('', 'also after ' + n.links.map((l) => `H${idx.label[l.from]} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
+    row(T('T'), n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
+    if (n.conclusion.trim()) row(T('C'), n.conclusion, PAL.ink);
+    if (n.links.length) row('', 'also after ' + n.links.map((l) => `${idx.tag(l.from)} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
     const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
     return { hyp, rows, h };
   }
@@ -78,12 +79,24 @@
     return { color, dash, op, sw };
   }
 
-  function build(plan) {
+  /* The tree laid out for export: items with positions and content. */
+  function layout(plan, titleH) {
+    useFont(plan);
     const idx = M.index(plan);
-    const { root, items } = RT.tree.build(plan, idx, { stubs: false });
+    const built = RT.tree.build(plan, idx, { stubs: false });
+    const root = built.root;
+    // no placeholders in exports (a question with no hypothesis still has one)
+    const items = built.items.filter((it) => it.kind !== 'stub');
+    for (const it of built.items) it.children = it.children.filter((c) => c.kind !== 'stub');
+    root.children = root.children.filter((c) => c.kind !== 'stub');
     for (const it of items) { it.c = content(it, plan, idx); it.h = it.c.h; }
+    const size = RT.tree.place(root, items, titleH + RT.tree.TOP);
+    return { idx, items, size };
+  }
+
+  function build(plan) {
     const TITLE = 74;
-    const size = RT.tree.place(root, items, TITLE + RT.tree.TOP);
+    const { idx, items, size } = layout(plan, TITLE);
     const W = Math.max(size.w, 640), H = size.h + 44;
     const memo = {};
     const o = [];
@@ -92,8 +105,9 @@
     // title and question
     const title = wrap(plan.title || 'Untitled research plan', `700 20px ${FONT}`, W - 80, 1)[0];
     o.push(`<text x="40" y="38" font-size="20" font-weight="700" fill="${PAL.ink}">${esc(title)}</text>`);
-    if (plan.question.trim()) {
-      const q = wrap(plan.question, `italic 14px ${FONT}`, W - 80, 1)[0];
+    const subtitle = plan.questions.length > 1 ? `${plan.questions.length} research questions` : plan.questions[0].text.trim();
+    if (subtitle) {
+      const q = wrap(subtitle, `italic 14px ${FONT}`, W - 80, 1)[0];
       o.push(`<text x="40" y="60" font-size="14" font-style="italic" fill="${PAL.ink2}">${esc(q)}</text>`);
     }
     // level labels
@@ -128,7 +142,7 @@
       o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="10"/></clipPath>`);
       o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/><rect width="4" height="${h}" fill="${st}"/></g>`);
       o.push(`<rect x="0.5" y="0.5" width="${W2 - 1}" height="${h - 1}" rx="10" fill="none" stroke="${PAL.line}"/>`);
-      const id = n ? 'H' + idx.label[n.id] : 'RQ';
+      const id = n ? idx.tag(n.id) : M.rqLabel(plan, it.q.id);
       let hx = 14;
       o.push(`<text x="${hx}" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${id}</text>`);
       hx += width(id, F.hid) + 6;
@@ -182,5 +196,5 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  RT.exporter = { svg: (plan) => build(plan).svg, png };
+  RT.exporter = { svg: (plan) => build(plan).svg, png, layout, edgeStyle, PAL, HEAD, HYP_LH, LINE_LH, PAD_X };
 })(window.RT);

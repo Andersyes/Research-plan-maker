@@ -1,12 +1,22 @@
 {
   "format": "research-tree",
-  "version": 2,
+  "version": 3,
   "title": "Slow tomatoes in greenhouse B",
-  "question": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
+  "questions": [
+    {
+      "id": "q1",
+      "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?"
+    },
+    {
+      "id": "q-spring",
+      "text": "Can greenhouse B take the early lettuce crop next spring?"
+    }
+  ],
   "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
+  "font": "serif",
   "createdAt": "2026-08-28T09:00:00.000Z",
   "updatedAt": "2026-09-28T08:00:00.000Z",
-  "seq": 6,
+  "seq": 7,
   "comments": [],
   "snapshots": [
     {
@@ -15,13 +25,19 @@
       "at": "2026-09-02T17:00:00.000Z",
       "data": {
         "title": "Slow tomatoes in greenhouse B",
-        "question": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
+        "questions": [
+          {
+            "id": "q1",
+            "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?"
+          }
+        ],
         "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
         "nodes": {
           "ex-light": {
             "id": "ex-light",
             "parentId": null,
             "branch": null,
+            "rq": "q1",
             "seq": 1,
             "links": [],
             "hypothesis": "Plants in greenhouse B receive less light than plants in A.",
@@ -47,6 +63,7 @@
             "id": "ex-shade",
             "parentId": "ex-light",
             "branch": "supported",
+            "rq": null,
             "seq": 2,
             "links": [],
             "hypothesis": "Shade from the new storage shed cuts the morning light in B.",
@@ -72,6 +89,7 @@
             "id": "ex-nitrogen",
             "parentId": "ex-light",
             "branch": "refuted",
+            "rq": null,
             "seq": 3,
             "links": [],
             "hypothesis": "Plants in B are short of nitrogen.",
@@ -97,6 +115,7 @@
             "id": "ex-root",
             "parentId": null,
             "branch": null,
+            "rq": "q1",
             "seq": 6,
             "links": [],
             "hypothesis": "A soil-borne root disease slows growth in B.",
@@ -127,6 +146,7 @@
       "id": "ex-light",
       "parentId": null,
       "branch": null,
+      "rq": "q1",
       "seq": 1,
       "links": [],
       "hypothesis": "Plants in greenhouse B receive less light than plants in A.",
@@ -159,6 +179,7 @@
       "id": "ex-shade",
       "parentId": "ex-light",
       "branch": "supported",
+      "rq": null,
       "seq": 2,
       "links": [],
       "hypothesis": "Shade from the new storage shed cuts the morning light in B.",
@@ -186,6 +207,7 @@
       "id": "ex-nitrogen",
       "parentId": "ex-light",
       "branch": "refuted",
+      "rq": null,
       "seq": 3,
       "links": [],
       "hypothesis": "Plants in B are short of nitrogen.",
@@ -218,6 +240,7 @@
       "id": "ex-clog",
       "parentId": "ex-nitrogen",
       "branch": "supported",
+      "rq": null,
       "seq": 4,
       "links": [],
       "hypothesis": "The fertigation line in B delivers less fertiliser because its emitters are partly clogged.",
@@ -253,6 +276,7 @@
       "id": "ex-leach",
       "parentId": "ex-nitrogen",
       "branch": "supported",
+      "rq": null,
       "seq": 5,
       "links": [
         {
@@ -285,6 +309,7 @@
       "id": "ex-root",
       "parentId": null,
       "branch": null,
+      "rq": "q1",
       "seq": 6,
       "links": [],
       "hypothesis": "A soil-borne root disease slows growth in B.",
@@ -304,6 +329,34 @@
       "concludedAt": null,
       "evidence": [],
       "notes": "A quick inspection of 5 plants showed healthy white roots. Revisit if the nitrogen line of inquiry fails.",
+      "comments": [],
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-heat": {
+      "id": "ex-heat",
+      "parentId": null,
+      "branch": null,
+      "rq": "q-spring",
+      "seq": 7,
+      "links": [],
+      "hypothesis": "Greenhouse B stays warm enough overnight for lettuce sown in February.",
+      "confidence": 70,
+      "test": {
+        "method": "Log the air temperature at bench height in B every 15 minutes through two weeks of January.",
+        "prediction": "The night minimum stays above 5 °C on every night.",
+        "supportedIf": "no night below 5 °C",
+        "refutedIf": "two or more nights below 2 °C",
+        "estimate": "2 weeks, two data loggers",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "status": "running",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
       "comments": [],
       "collapsed": false,
       "createdAt": "2026-08-28T09:00:00.000Z"

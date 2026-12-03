@@ -21,7 +21,7 @@
 
   const S = {
     plan: null,
-    sel: null,                                          // null, 'question' or a node id
+    sel: null,                                          // null, a research question id or a node id
     file: { name: null, handle: null, lastModified: null },
     saved: '',                                          // snapshot at the last save/open
     past: [], present: '', future: [],                  // undo history (JSON snapshots)
@@ -86,7 +86,7 @@
 
   function restore() {
     S.plan = JSON.parse(S.present);
-    if (S.sel && S.sel !== 'question' && !S.plan.nodes[S.sel]) S.sel = null;
+    if (S.sel && !S.plan.nodes[S.sel] && !M.question(S.plan, S.sel)) S.sel = null;
     persistDraft();
     scheduleAutosave();
     RT.panel.render();
@@ -128,7 +128,7 @@
       }
       if (S.view === 'story') RT.story.render();
       if (S.view === 'history') RT.history.render();
-      $('emptyHint').hidden = Object.keys(S.plan.nodes).length > 0 || !!S.plan.question.trim();
+      $('emptyHint').hidden = Object.keys(S.plan.nodes).length > 0 || S.plan.questions.length > 1 || !!S.plan.questions[0].text.trim();
     };
     requestAnimationFrame(run);
     setTimeout(run, 60); // animation frames pause in background tabs
@@ -196,13 +196,23 @@
     queueRender();
   }
 
-  function addHypothesis(parentId, branch) {
+  function addHypothesis(parentId, branch, rq) {
     if (parentId && S.plan.nodes[parentId]) S.plan.nodes[parentId].collapsed = false;
-    const n = M.addHypothesis(S.plan, parentId, branch);
+    const n = M.addHypothesis(S.plan, parentId, branch, rq || (M.question(S.plan, S.sel) ? S.sel : null));
     S.sel = n.id; S.reveal = n.id;
     change();
     RT.panel.render();
     RT.panel.focusFirst();
+  }
+
+  /* A research question studied in parallel, with its own tree. */
+  function addQuestion() {
+    const q = M.addQuestion(S.plan);
+    S.sel = q.id; S.reveal = q.id;
+    change();
+    RT.panel.render();
+    const box = document.getElementById('f-q-' + q.id);
+    if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
   }
 
   function deleteNode(id) {
@@ -220,7 +230,7 @@
     const n = S.plan.nodes[id];
     if (!n) return;
     n.collapsed = !n.collapsed;
-    if (n.collapsed && S.sel && S.sel !== 'question' && M.descendants(S.plan, id).includes(S.sel)) select(id);
+    if (n.collapsed && S.sel && M.descendants(S.plan, id).includes(S.sel)) select(id);
     change();
   }
 
@@ -245,7 +255,7 @@
   async function newPlan() {
     if (!(await discardOK())) return;
     load(M.newPlan());
-    select('question');
+    select(S.plan.questions[0].id);
     RT.panel.focusFirst();
   }
 
@@ -423,8 +433,9 @@
   async function exportImage(kind) {
     const name = RT.files.slug(S.plan.title) + '-tree.' + kind;
     try {
-      const data = kind === 'svg' ? RT.exporter.svg(S.plan) : await RT.exporter.png(S.plan);
-      if (await RT.files.download(name, data, kind === 'svg' ? 'image/svg+xml' : 'image/png')) toast('Exported ' + name);
+      const data = kind === 'svg' ? RT.exporter.svg(S.plan) : kind === 'pptx' ? RT.pptx.slide(S.plan) : await RT.exporter.png(S.plan);
+      const type = { svg: 'image/svg+xml', png: 'image/png', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[kind];
+      if (await RT.files.download(name, data, type)) toast('Exported ' + name);
     } catch (e) { toast('Could not export the image: ' + e.message, 6000); }
   }
 
@@ -433,7 +444,8 @@
     const handlers = {
       getPlan: () => S.plan,
       getSelection: () => S.sel,
-      change, select, addHypothesis, deleteNode, toggleCollapse, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, openExample, showInTree, toast, copy,
+      resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };
     RT.tree.init(handlers);
@@ -457,6 +469,7 @@
     $('btnPrint').onclick = () => { RT.story.render(); window.print(); };
     $('btnSvg').onclick = () => exportImage('svg');
     $('btnPng').onclick = () => exportImage('png');
+    $('btnPptx').onclick = () => exportImage('pptx');
     $('autosave').onchange = (e) => {
       autosaveOn = e.target.checked;
       try { localStorage.setItem(AUTOSAVE_KEY, autosaveOn ? 'on' : 'off'); } catch (x) { /* this session only */ }

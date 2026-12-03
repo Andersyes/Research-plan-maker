@@ -85,6 +85,10 @@ npm run desktop
 | Write the research question | Click the **RQ** card |
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
+| Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
+| Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
+| Make the side panel's text larger or smaller | **A−** / **A+** at the top of the panel (click the percentage for 100 %) |
+| Make the side panel wider | Drag its left edge (double-click: back to the default width) |
 | Say how likely you think it is | **Confidence before testing**: a slider from 0 to 100 % |
 | Lock a prediction before the test | **🔒 Lock prediction**: the test, prediction, criteria and confidence are frozen with the date. **Amend…** unlocks them, and the reason and old prediction are kept |
 | Record a result | **Outcome**: supported, refuted or inconclusive |
@@ -93,6 +97,7 @@ npm run desktop
 | Take a snapshot of the plan | **History** → name it → **Take a snapshot** |
 | Compare the plan with what happened | **History** → pick a snapshot |
 | Export the tree as an image | **SVG** or **PNG** at the bottom left of the tree |
+| Put the tree in a presentation | **PPTX**: one PowerPoint slide with editable cards |
 | Hide a branch | The **−** button on a card |
 | Move around | Drag the background; scroll to pan; ⌘/Ctrl + scroll (or pinch) to zoom; **Fit** |
 | Undo, redo | ⌘Z, ⇧⌘Z (outside text fields) |
@@ -108,8 +113,13 @@ IDs follow the path through the tree, so you can tell where a hypothesis sits fr
 - `H1.1` follows if H1 is supported, `H1.2` if it is refuted, `H1.3` if it is inconclusive.
 - Two hypotheses on the same outcome get letters: `H1.2.1a`, `H1.2.1b`.
 - The test and conclusion of `H1.2` are `T1.2` and `C1.2`.
+- With several research questions, each is numbered from H1, and the hypotheses of the second question and after carry its number: `Q2·H1`, `Q2·H1.2`, `Q2·T1.2`. The first question's hypotheses stay `H1`, `H1.2`.
 
 IDs are computed, not stored, so they stay right when you add or delete hypotheses. A hypothesis with several parents is numbered from its first one (its main parent); the others are listed on the card ("also after H2 ✗").
+
+### Parallel research questions
+
+A plan can hold several research questions studied at the same time, such as the chapters of a thesis or the work packages of a project. Each question has its own tree, stacked under the first, and the progress, comments, research story and History cover all of them. A first-level hypothesis can be moved to another question (**Follows from** in its panel), and a hypothesis can follow from results under another question. Removing a question removes its hypotheses (⌘Z undoes it), except those also linked from another question.
 
 ### Colours
 
@@ -135,29 +145,33 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 ### Exporting the tree
 
-**SVG** gives an image you can resize without losing quality, for slides (PowerPoint, Keynote) or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. Both use the light colours, leave out the empty-branch placeholders, and show the title, the research question and a legend.
+**PPTX** gives one 16:9 PowerPoint slide drawn with editable shapes: each card is a box with its text, joined to its parent by a connector, so you can move cards, edit text or restyle them in PowerPoint, Keynote or Google Slides. The tree is scaled to fit the slide; a large tree gets small, so for a long thesis plan you may want to hide branches (**−**) before exporting.
+
+**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. All three use the light colours and the tree's font, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
 
 ## File format
 
-A plan is one JSON file (`"format": "research-tree"`, `"version": 2`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Files from version 1 open without changes. A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
+A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Files from versions 1 and 2 open without changes (their one `question` becomes the first of `questions`). A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
 
 ```jsonc
 {
   "format": "research-tree",
-  "version": 2,
+  "version": 3,
   "title": "…",
-  "question": "…",          // the research question
+  "questions": [ { "id": "q1", "text": "…" }, { "id": "q-k3x0", "text": "…" } ],  // studied in parallel
   "context": "…",
+  "font": "serif",          // the tree's font: serif, sans, rounded or mono
   "createdAt": "…", "updatedAt": "…",
   "seq": 6,                 // creation counter, used for ordering
   "comments": [ { "id": "…", "author": "…", "at": "…", "text": "…", "resolved": false } ],  // on the whole plan
   "snapshots": [ { "id": "…", "name": "Thesis proposal", "at": "…",
-                   "data": { "title": "…", "question": "…", "context": "…", "nodes": { … } } } ],
+                   "data": { "title": "…", "questions": [ … ], "context": "…", "nodes": { … } } } ],
   "nodes": {
     "h3-k2x9": {
       "id": "h3-k2x9",
       "parentId": "h1-a8f0",  // main parent; null for a first-level hypothesis
       "branch": "refuted",    // which outcome of the main parent leads here
+      "rq": null,             // first-level hypotheses only: the id of their research question
       "links": [ { "from": "h2-x0c1", "branch": "supported" } ],  // other parents
       "seq": 3,
       "hypothesis": "…",
@@ -193,10 +207,11 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/css/style.css` | Styles, light and dark, print |
 | `app/js/model.js` | Data model: IDs, outcomes, parents and links, path state, comments, snapshots and comparison, loading and repairing files |
 | `app/js/tree.js` | Tree view: layout, edges, pan and zoom |
-| `app/js/panel.js` | Side panel editor |
+| `app/js/panel.js` | Side panel editor, its text size and width |
 | `app/js/story.js` | Research story, as HTML and Markdown |
 | `app/js/history.js` | Snapshots and the comparison with now |
 | `app/js/export.js` | The tree as SVG and PNG |
+| `app/js/pptx.js` | The tree as a PowerPoint slide with editable shapes (writes the .pptx itself, no library) |
 | `app/js/files.js` | Open, safe save, remember the file, notice outside changes: desktop, Chrome/Edge, other browsers |
 | `app/js/store.js` | What is kept on this computer: the draft, the open file, saved versions (IndexedDB) |
 | `app/js/share.js` | The shared page: one `.html` file with the tree, the story and the plan |

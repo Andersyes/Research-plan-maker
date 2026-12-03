@@ -3,7 +3,7 @@
 (function (RT) {
   'use strict';
 
-  const CARD_W = 250, GAP_X = 64, GAP_Y = 14, PAD = 40, TOP = 52;
+  const CARD_W = 250, GAP_X = 64, GAP_Y = 14, GAP_Q = 44, PAD = 40, TOP = 52;
   const BRANCH_TEXT = { supported: 'If supported', refuted: 'If refuted', inconclusive: 'If inconclusive' };
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -19,6 +19,9 @@
     document.getElementById('zoomFit').onclick = fit;
     const stubs = document.getElementById('showStubs');
     stubs.onchange = () => { state.showStubs = stubs.checked; render(); };
+    el.font = document.getElementById('treeFont');
+    el.font.innerHTML = RT.model.FONTS.map((f) => `<option value="${f}">${RT.model.FONT_STACK[f].label}</option>`).join('');
+    el.font.onchange = () => { h.getPlan().font = el.font.value; h.change(); };
     bindPanZoom();
     el.canvas.addEventListener('click', onClick);
     el.canvas.addEventListener('keydown', (e) => {
@@ -36,11 +39,11 @@
     return b !== 'inconclusive';                 // before: the two planned branches
   }
 
+  /* Items: one tree per research question, stacked under an invisible top. */
   function build(plan, idx, opts) {
     const stubs = opts && 'stubs' in opts ? opts.stubs : state.showStubs;
     const items = [];
-    const q = { key: 'question', kind: 'question', depth: 0, children: [], parent: null };
-    items.push(q);
+    const top = { key: 'top', kind: 'top', depth: -1, children: [], parent: null, gap: GAP_Q, h: 0 };
     const count = (id) => idx.children(id).reduce((s, k) => s + 1 + count(k.id), 0);
     const make = (n, parent) => {
       const it = { key: n.id, kind: 'node', node: n, depth: idx.depth[n.id], children: [], parent };
@@ -56,12 +59,21 @@
         }
       }
     };
-    idx.roots.forEach((r) => make(r, q));
-    if (stubs || !idx.roots.length) {
-      const add = { key: 'root-stub', kind: 'stub', parentId: null, branch: null, depth: 1, children: [], parent: q };
-      items.push(add); q.children.push(add);
+    plan.questions.forEach((question, i) => {
+      const q = { key: question.id, kind: 'question', q: question, first: i === 0, depth: 0, children: [], parent: top };
+      items.push(q); top.children.push(q);
+      const roots = idx.rootsOf(question.id);
+      roots.forEach((r) => make(r, q));
+      if (stubs || !roots.length) {
+        const add = { key: question.id + ':root', kind: 'stub', parentId: null, branch: null, rq: question.id, first: !roots.length, depth: 1, children: [], parent: q };
+        items.push(add); q.children.push(add);
+      }
+    });
+    if (stubs) {
+      const add = { key: 'new-rq', kind: 'stub', newRq: true, depth: 0, children: [], parent: top };
+      items.push(add); top.children.push(add);
     }
-    return { root: q, items };
+    return { root: top, items };
   }
 
   const openCount = (list) => list.filter((c) => !c.resolved).length;
@@ -72,25 +84,29 @@
     const cmt = (k) => (k ? `<span class="cmt" title="${k} open comment${k > 1 ? 's' : ''}">💬${k}</span>` : '');
     if (it.kind === 'question') {
       const d = document.createElement('div');
-      d.className = 'card question' + (sel === 'question' ? ' selected' : '');
-      d.dataset.id = 'question'; d.tabIndex = 0;
-      d.innerHTML = `<div class="card-head"><span class="hid">RQ</span>${cmt(openCount(plan.comments))}<span class="badge">Research question</span></div>
-        <div class="card-body"><div class="card-hyp">${plan.question.trim() ? esc(plan.question) : '<span class="placeholder">Write your research question…</span>'}</div></div>`;
+      const text = it.q.text;
+      d.className = 'card question' + (sel === it.q.id ? ' selected' : '');
+      d.dataset.id = it.q.id; d.tabIndex = 0;
+      d.innerHTML = `<div class="card-head"><span class="hid">${RT.model.rqLabel(plan, it.q.id)}</span>${it.first ? cmt(openCount(plan.comments)) : ''}<span class="badge">Research question</span></div>
+        <div class="card-body"><div class="card-hyp">${text.trim() ? esc(text) : '<span class="placeholder">Write your research question…</span>'}</div></div>`;
       return d;
     }
     if (it.kind === 'stub') {
       const b = document.createElement('button');
       b.type = 'button';
-      if (!it.branch) {
-        b.className = 'stub b-root'; b.dataset.stub = '|';
-        b.innerHTML = `<span class="stub-ico">+</span>${idx.roots.length ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}`;
+      if (it.newRq) {
+        b.className = 'stub b-root new-rq'; b.dataset.stub = 'new-rq';
+        b.innerHTML = '<span class="stub-ico">+</span>Add a parallel research question';
+      } else if (!it.branch) {
+        b.className = 'stub b-root'; b.dataset.stub = '||' + it.rq;
+        b.innerHTML = `<span class="stub-ico">+</span>${it.first ? 'Add a first hypothesis' : 'Add an alternative hypothesis'}`;
       } else {
         b.className = 'stub b-' + it.branch; b.dataset.stub = it.parentId + '|' + it.branch;
         b.innerHTML = `<span class="stub-ico">${RT.model.ICON[it.branch]}</span>${BRANCH_TEXT[it.branch]} → next hypothesis`;
       }
       return b;
     }
-    const n = it.node, L = idx.label[n.id];
+    const n = it.node, tag = (l) => idx.tag(n.id, l);
     const d = document.createElement('div');
     d.className = `card st-${RT.model.visual(n)} ps-${RT.model.pathState(plan, n, memo)}` + (sel === n.id ? ' selected' : '');
     d.dataset.id = n.id; d.tabIndex = 0;
@@ -101,13 +117,13 @@
     const testText = n.test.method.trim() || n.test.prediction.trim();
     const conf = n.confidence != null ? `<span class="conf" title="Confidence before testing">${n.confidence}%</span>` : '';
     const also = n.links.length
-      ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">H${idx.label[l.from]} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
+      ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">${idx.tag(l.from)} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
       : '';
-    d.innerHTML = `<div class="card-head"><span class="hid">H${L}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
+    d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
-        <div class="card-line"><span class="tag">T${L}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
-        ${n.conclusion.trim() ? `<div class="card-line concl"><span class="tag">C${L}</span>${esc(n.conclusion)}</div>` : ''}
+        <div class="card-line"><span class="tag">${tag('T')}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
+        ${n.conclusion.trim() ? `<div class="card-line concl"><span class="tag">${tag('C')}</span>${esc(n.conclusion)}</div>` : ''}
         ${also}
       </div>`;
     return d;
@@ -119,7 +135,7 @@
   function layout(it, top) {
     if (!it.children.length) { it.y = top; return it.h; }
     let y = top;
-    it.children.forEach((c, i) => { y += layout(c, y) + (i < it.children.length - 1 ? GAP_Y : 0); });
+    it.children.forEach((c, i) => { y += layout(c, y) + (i < it.children.length - 1 ? (it.gap || GAP_Y) : 0); });
     const total = y - top;
     const first = it.children[0], last = it.children[it.children.length - 1];
     it.y = (first.y + first.h / 2 + last.y + last.h / 2) / 2 - it.h / 2;
@@ -130,6 +146,9 @@
   function render() {
     const plan = h.getPlan(), sel = h.getSelection();
     const idx = RT.model.index(plan);
+    const font = RT.model.fontOf(plan);
+    el.world.style.setProperty('--tree-font', font.css);
+    el.font.value = plan.font in RT.model.FONT_STACK ? plan.font : 'serif';
     const { root, items } = build(plan, idx);
     const memo = {};
     el.cards.textContent = '';
@@ -151,6 +170,7 @@
     let maxX = 0, maxY = 0;
     for (const it of items) {
       it.x = PAD + it.depth * (CARD_W + GAP_X);
+      if (it.kind === 'top') continue;
       maxX = Math.max(maxX, it.x + CARD_W); maxY = Math.max(maxY, it.y + it.h);
     }
     return { w: maxX + PAD + 48, h: maxY + PAD }; // + room for links that loop round on the right
@@ -174,7 +194,7 @@
     for (const it of items) byKey[it.key] = it;
     for (const it of items) {
       const p = it.parent;
-      if (!p) continue;
+      if (!p || p.kind === 'top') continue;
       const x1 = p.x + CARD_W, y1 = p.y + p.h / 2, x2 = it.x, y2 = it.y + it.h / 2, mx = (x1 + x2) / 2;
       if (p.kind === 'question') { out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, cls: 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), dot: null }); continue; }
       const b = it.kind === 'stub' ? it.branch : it.node.branch;
@@ -303,7 +323,12 @@
     const c = t.closest('[data-collapse]');
     if (c) { h.toggleCollapse(c.dataset.collapse); return; }
     const s = t.closest('[data-stub]');
-    if (s) { const [pid, b] = s.dataset.stub.split('|'); h.addHypothesis(pid || null, b || null); return; }
+    if (s) {
+      if (s.dataset.stub === 'new-rq') { h.addQuestion(); return; }
+      const [pid, b, rq] = s.dataset.stub.split('|');
+      h.addHypothesis(pid || null, b || null, rq || null);
+      return;
+    }
     const card = t.closest('[data-id]');
     h.select(card ? card.dataset.id : null);
   }
@@ -317,7 +342,7 @@
       l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
     }
     const maxDepth = items.reduce((m, it) => Math.max(m, it.depth), 0);
-    const out = [{ x: PAD, text: 'Question', done: false, pct: null }];
+    const out = [{ x: PAD, text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null }];
     for (let d = 1; d <= maxDepth; d++) {
       const l = lv[d];
       if (l) out.push({ x: PAD + d * (CARD_W + GAP_X), text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t });

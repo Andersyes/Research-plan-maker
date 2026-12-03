@@ -8,28 +8,85 @@
   const M = RT.model;
   const esc = (s) => RT.util.esc(s);
   const txt = (s) => esc(s).replace(/\n/g, '<br>');
-  let host = null, h = null, lastSel;
+  let host = null, scroller = null, h = null, lastSel;
+  const PREF = 'research-tree:panel', WIDTH = 390, ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8];
+  const prefs = (() => { try { return Object.assign({ zoom: 1, width: WIDTH }, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch (e) { return { zoom: 1, width: WIDTH }; } })();
+  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* this session only */ } };
+
+  /* Text size (A−/A+) and width (drag the left edge), remembered on this computer. */
+  function applyPrefs() {
+    host.style.zoom = prefs.zoom;
+    document.getElementById('panelZoom').textContent = Math.round(prefs.zoom * 100) + '%';
+    const max = Math.max(320, window.innerWidth * 0.7);
+    scroller.style.width = Math.round(RT.util.clamp(prefs.width, 300, max)) + 'px';
+  }
+
+  function zoomStep(dir) {
+    const i = ZOOMS.findIndex((z) => z >= prefs.zoom - 0.001);
+    prefs.zoom = ZOOMS[RT.util.clamp((i < 0 ? 2 : i) + dir, 0, ZOOMS.length - 1)];
+    applyPrefs(); savePrefs();
+    h.resized();
+  }
+
+  function bindResize() {
+    const grip = document.getElementById('panelResize');
+    let drag = null;
+    grip.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, w: scroller.getBoundingClientRect().width };
+      grip.setPointerCapture(e.pointerId);
+      grip.classList.add('dragging'); document.body.classList.add('resizing');
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      prefs.width = drag.w + (drag.x - e.clientX);
+      applyPrefs();
+    });
+    const end = () => {
+      if (!drag) return;
+      drag = null;
+      grip.classList.remove('dragging'); document.body.classList.remove('resizing');
+      prefs.width = scroller.getBoundingClientRect().width;
+      savePrefs(); h.resized();
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', () => { prefs.width = WIDTH; applyPrefs(); savePrefs(); h.resized(); });
+    grip.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      prefs.width += e.key === 'ArrowLeft' ? 20 : -20;
+      applyPrefs(); savePrefs(); h.resized();
+    });
+    grip.tabIndex = 0;
+  }
 
   function init(handlers) {
     h = handlers;
-    host = document.getElementById('panel');
+    scroller = document.getElementById('panel');
+    host = document.getElementById('panelBody');
+    document.getElementById('panelSmaller').onclick = () => zoomStep(-1);
+    document.getElementById('panelBigger').onclick = () => zoomStep(1);
+    document.getElementById('panelZoom').onclick = () => { prefs.zoom = 1; applyPrefs(); savePrefs(); h.resized(); };
+    bindResize();
+    applyPrefs();
+    window.addEventListener('resize', applyPrefs);
     host.addEventListener('input', onInput);
     host.addEventListener('click', onClick);
+    host.addEventListener('change', onChange);
   }
 
   const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 
   function render() {
     const plan = h.getPlan(), sel = h.getSelection();
-    const n = sel && sel !== 'question' ? plan.nodes[sel] : null;
-    const scroll = host.scrollTop;
+    const n = sel ? plan.nodes[sel] || null : null;
+    const scroll = scroller.scrollTop;
     const draft = host.querySelector('#f-comment');
     const keep = draft && lastSel === sel ? draft.value : '';
-    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan);
+    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan, sel);
     const c = host.querySelector('#f-comment');
     if (c && keep) c.value = keep;
     host.querySelectorAll('textarea').forEach(grow);
-    host.scrollTop = lastSel === sel ? scroll : 0;
+    scroller.scrollTop = lastSel === sel ? scroll : 0;
     lastSel = sel;
   }
 
@@ -60,7 +117,27 @@
   }
 
   /* ---------- the plan itself ---------- */
-  function planHTML(plan) {
+  function questionsHTML(plan, sel, idx) {
+    const qs = plan.questions, multi = qs.length > 1;
+    if (!multi) {
+      return `<div class="field"><label for="f-q-${qs[0].id}">Research question <span class="hint">— the root of the tree</span></label>
+        <textarea id="f-q-${qs[0].id}" data-bind="q:${qs[0].id}" rows="2" placeholder="What do you want to find out?">${esc(qs[0].text)}</textarea></div>
+      <div class="section q-actions"><button type="button" data-act="add-root" data-rq="${qs[0].id}">+ ${idx.roots.length ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}</button>
+        <button type="button" data-act="add-q" title="Another question studied at the same time, with its own tree">+ Add a parallel research question</button></div>`;
+    }
+    return `<div class="field"><label>Research questions <span class="hint">— studied in parallel, each with its own tree</span></label>
+      ${qs.map((q, i) => `<div class="q-item${q.id === sel ? ' on' : ''}">
+        <label for="f-q-${q.id}" class="q-label">RQ${i + 1}</label>
+        <textarea id="f-q-${q.id}" data-bind="q:${q.id}" rows="2" placeholder="What do you want to find out?">${esc(q.text)}</textarea>
+        <div class="q-actions"><span class="hint">${idx.rootsOf(q.id).length ? `hypotheses ${i ? `Q${i + 1}·` : ''}H1…` : 'no hypothesis yet'}</span><span class="spacer"></span>
+          <button type="button" data-act="add-root" data-rq="${q.id}">+ Hypothesis</button>
+          <button type="button" data-act="q-show" data-rq="${q.id}">Show</button>
+          <button type="button" class="icon" data-act="q-del" data-rq="${q.id}" title="Remove this question and its hypotheses" aria-label="Remove RQ${i + 1}">✕</button></div>
+      </div>`).join('')}
+      <button type="button" data-act="add-q">+ Add a parallel research question</button></div>`;
+  }
+
+  function planHTML(plan, sel) {
     const s = M.stats(plan), idx = M.index(plan);
     const stat = (k, label) => `<div class="stat st-${k}"><b>${s[k]}</b><span>${label}</span></div>`;
     const open = M.openComments(plan).filter((o) => o.node);
@@ -68,17 +145,15 @@
       <div class="p-kicker">Research plan</div>
       <div class="field"><label for="f-title">Title</label>
         <input type="text" id="f-title" data-bind="plan.title" value="${esc(plan.title)}"></div>
-      <div class="field"><label for="f-q">Research question <span class="hint">— the root of the tree</span></label>
-        <textarea id="f-q" data-bind="plan.question" rows="2" placeholder="What do you want to find out?">${esc(plan.question)}</textarea></div>
+      ${questionsHTML(plan, sel, idx)}
       <div class="field"><label for="f-ctx">Context <span class="hint">background, motivation, constraints</span></label>
         <textarea id="f-ctx" data-bind="plan.context" rows="3" placeholder="Why this question matters, what is already known, what you can and cannot do…">${esc(plan.context)}</textarea></div>
-      <div class="section"><button type="button" data-act="add-root">+ ${s.total ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}</button></div>
       ${s.total ? `<div class="section"><h3>Progress</h3><div class="stats">
         ${stat('planned', 'planned')}${stat('running', 'running')}${stat('supported', 'supported')}
         ${stat('refuted', 'refuted')}${stat('inconclusive', 'inconclusive')}${stat('abandoned', 'abandoned')}
       </div></div>` : ''}
       ${open.length ? `<div class="section"><h3>Open comments on hypotheses <span class="count">${open.length}</span></h3>
-        ${open.map(({ node, comment }) => `<div class="c-link"><a href="#" class="linklike" data-act="goto-comments" data-id="${node.id}">H${idx.label[node.id]}</a>
+        ${open.map(({ node, comment }) => `<div class="c-link"><a href="#" class="linklike" data-act="goto-comments" data-id="${node.id}">${idx.tag(node.id)}</a>
           <b>${esc(comment.author)}:</b> ${esc(comment.text.length > 90 ? comment.text.slice(0, 90) + '…' : comment.text)}</div>`).join('')}
       </div>` : ''}
       ${commentsHTML(plan.comments)}
@@ -94,7 +169,8 @@
 
   /* ---------- one hypothesis ---------- */
   function nodeHTML(plan, n) {
-    const idx = M.index(plan), L = idx.label[n.id], t = n.test, locked = !!t.lockedAt;
+    const idx = M.index(plan), tag = (l) => idx.tag(n.id, l), t = n.test, locked = !!t.lockedAt;
+    const rq = M.rqOf(plan, n);
     const dis = locked ? ' disabled' : '';
     const D = RT.util.date;
     const short = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
@@ -102,10 +178,10 @@
     const crumbs = [];
     for (let c = n; c.parentId; c = plan.nodes[c.parentId]) {
       const p = plan.nodes[c.parentId];
-      crumbs.unshift(`<a href="#" data-act="goto" data-id="${p.id}">H${idx.label[p.id]}</a><span class="cr-b b-${c.branch}" title="if ${c.branch}">${M.ICON[c.branch]}</span>›`);
+      crumbs.unshift(`<a href="#" data-act="goto" data-id="${p.id}">${idx.tag(p.id)}</a><span class="cr-b b-${c.branch}" title="if ${c.branch}">${M.ICON[c.branch]}</span>›`);
     }
-    crumbs.unshift('<a href="#" data-act="goto" data-id="question">RQ</a>›');
-    crumbs.push(`<span>H${L}</span>`);
+    crumbs.unshift(`<a href="#" data-act="goto" data-id="${rq}">${M.rqLabel(plan, rq)}</a>›`);
+    crumbs.push(`<span>${tag('H')}</span>`);
 
     const field = (id, bind, label, hint, ph, val, rows) => `<div class="field"><label for="${id}">${label}${hint ? ` <span class="hint">${hint}</span>` : ''}</label>
       <textarea id="${id}" data-bind="${bind}" rows="${rows || 2}" placeholder="${ph}"${bind.startsWith('test.') ? dis : ''}>${esc(val)}</textarea></div>`;
@@ -129,13 +205,16 @@
     const reach = M.reachable(plan, n.id);
     const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id));
     const main = n.parentId
-      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} H${idx.label[n.parentId]} ${n.branch}</span><span class="hint">main parent: places it in the tree</span></div>`
-      : '<div class="nx-row"><span class="hint">A first-level hypothesis: it follows from the research question.</span></div>';
-    const links = n.links.map((l, i) => `<div class="nx-row"><span class="nx-b b-${l.branch}">${M.ICON[l.branch]} H${idx.label[l.from]} ${l.branch}</span>
+      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} ${idx.tag(n.parentId)} ${n.branch}</span><span class="hint">main parent: places it in the tree</span></div>`
+      : plan.questions.length > 1
+        ? `<div class="nx-row"><label for="f-rq" class="hint">A first-level hypothesis of</label>
+            <select id="f-rq" aria-label="Research question">${plan.questions.map((q, i) => `<option value="${q.id}"${q.id === n.rq ? ' selected' : ''}>RQ${i + 1}${q.text.trim() ? ' — ' + esc(short(q.text, 40)) : ''}</option>`).join('')}</select></div>`
+        : '<div class="nx-row"><span class="hint">A first-level hypothesis: it follows from the research question.</span></div>';
+    const links = n.links.map((l, i) => `<div class="nx-row"><span class="nx-b b-${l.branch}">${M.ICON[l.branch]} ${idx.tag(l.from)} ${l.branch}</span>
       <a href="#" class="linklike" data-act="goto" data-id="${l.from}">show</a><span class="spacer"></span>
       <button type="button" data-act="link-del" data-i="${i}">Remove</button></div>`).join('');
     const linkAdd = eligible.length ? `<div class="link-add">
-      <select id="f-link-from" aria-label="Hypothesis">${eligible.map((id) => `<option value="${id}">H${idx.label[id]} — ${esc(short(plan.nodes[id].hypothesis || '(not written)', 40))}</option>`).join('')}</select>
+      <select id="f-link-from" aria-label="Hypothesis">${eligible.map((id) => `<option value="${id}">${idx.tag(id)} — ${esc(short(plan.nodes[id].hypothesis || '(not written)', 40))}</option>`).join('')}</select>
       <select id="f-link-branch" aria-label="Outcome">${M.OUTCOMES.map((o) => `<option value="${o}">if ${o}</option>`).join('')}</select>
       <button type="button" data-act="link-add">Add</button></div>` : '';
 
@@ -144,19 +223,19 @@
     const next = M.OUTCOMES.map((b) => {
       const ks = kids.filter((k) => k.branch === b).concat(linkedKids.filter((k) => k.links.some((l) => l.from === n.id && l.branch === b)));
       return `<div class="nx-row"><span class="nx-b b-${b}">${M.ICON[b]} If ${b}</span>
-        ${ks.map((k) => `<a href="#" class="linklike" data-act="goto" data-id="${k.id}" title="${esc(k.hypothesis)}">H${idx.label[k.id]}</a>`).join(' ')}
+        ${ks.map((k) => `<a href="#" class="linklike" data-act="goto" data-id="${k.id}" title="${esc(k.hypothesis)}">${idx.tag(k.id)}</a>`).join(' ')}
         <button type="button" data-act="add-child" data-b="${b}">+ Add</button></div>`;
     }).join('');
 
     const desc = M.descendants(plan, n.id).length;
 
     return `<div class="panel-inner st-${M.visual(n)}">
-      <div class="p-head"><span class="p-id">H${L}</span><span class="p-badge">${M.badge(n)}</span></div>
+      <div class="p-head"><span class="p-id">${tag('H')}</span><span class="p-badge">${M.badge(n)}</span></div>
       <nav class="crumbs">${crumbs.join(' ')}</nav>
       ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
       ${confHTML}
 
-      <div class="section"><h3><span class="tag">T${L}</span>Test</h3>
+      <div class="section"><h3><span class="tag">${tag('T')}</span>Test</h3>
         ${locked ? `<div class="lockbar">🔒 Prediction locked on ${esc(D(t.lockedAt, true))}<span class="spacer"></span><button type="button" data-act="amend">Amend…</button></div>` : ''}
         ${field('f-method', 'test.method', 'Method', 'how you will test it', 'Design, sample, measurements, analysis…', t.method, 2)}
         ${field('f-pred', 'test.prediction', 'Prediction', 'what you expect to observe', 'If the hypothesis is true, we will see…', t.prediction, 2)}
@@ -180,7 +259,7 @@
       ${n.outcome && n.concludedAt ? `<p class="hint">Outcome recorded ${esc(D(n.concludedAt, true))}</p>` : ''}
       </div>
 
-      <div class="section"><h3><span class="tag">C${L}</span>Conclusion</h3>
+      <div class="section"><h3><span class="tag">${tag('C')}</span>Conclusion</h3>
         <textarea id="f-concl" data-bind="conclusion" rows="3" placeholder="What did you learn? What does it mean for the research question?">${esc(n.conclusion)}</textarea></div>
 
       <div class="section"><h3>Evidence</h3>
@@ -201,14 +280,23 @@
 
       <div class="section"><h3>Next hypotheses</h3>${next}</div>
 
-      <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete H${L}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
+      <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete ${tag('H')}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
     </div>`;
   }
 
   /* ---------- events ---------- */
   function current() {
     const plan = h.getPlan(), sel = h.getSelection();
-    return { plan, n: sel && sel !== 'question' ? plan.nodes[sel] : null };
+    return { plan, n: sel ? plan.nodes[sel] || null : null };
+  }
+
+  function onChange(e) {
+    if (e.target.id !== 'f-rq') return;
+    const { n } = current();
+    if (!n || n.parentId) return;
+    n.rq = e.target.value;
+    h.change();
+    render();
   }
 
   function onInput(e) {
@@ -222,6 +310,11 @@
       const out = host.querySelector('.conf-val');
       if (out) out.textContent = t.value + ' %';
       h.change({ typing: true });
+      return;
+    }
+    if (b && b.startsWith('q:')) {
+      const q = M.question(plan, b.slice(2));
+      if (q) { q.text = t.value; h.change({ typing: true }); }
       return;
     }
     if (b) {
@@ -247,7 +340,18 @@
     if (a.tagName === 'A') e.preventDefault();
     if (act === 'goto') { h.select(a.dataset.id, true); return; }
     if (act === 'goto-comments') { h.select(a.dataset.id, true); focusComments(); return; }
-    if (act === 'add-root') { h.addHypothesis(null, null); return; }
+    if (act === 'add-root') { h.addHypothesis(null, null, a.dataset.rq || null); return; }
+    if (act === 'add-q') { h.addQuestion(); return; }
+    if (act === 'q-show') { h.select(a.dataset.rq, true); return; }
+    if (act === 'q-del') {
+      const i = plan.questions.findIndex((q) => q.id === a.dataset.rq);
+      const k = M.index(plan).order.filter((id) => M.rqOf(plan, plan.nodes[id]) === a.dataset.rq).length;
+      if (i < 0 || !(await RT.ui.confirm(`Remove RQ${i + 1}${k ? ` and its ${k} hypothes${k > 1 ? 'es' : 'is'}` : ''}? You can undo this with ⌘Z.`, { title: 'Remove a research question', okLabel: 'Remove', danger: true }))) return;
+      M.removeQuestion(plan, a.dataset.rq);
+      h.select(null);
+      h.change(); render();
+      return;
+    }
     if (act === 'c-author') { await RT.ui.askAuthor(); render(); return; }
 
     const list = n ? n.comments : plan.comments;
@@ -294,10 +398,10 @@
       case 'link-del': n.links.splice(+a.dataset.i, 1); break;
       case 'add-child': h.addHypothesis(n.id, a.dataset.b); return;
       case 'delete': {
-        const L = M.index(plan).label[n.id];
+        const L = M.index(plan).tag(n.id);
         const d = M.removeNode(JSON.parse(JSON.stringify(plan)), n.id) - 1;   // follow-ups linked from elsewhere stay
         const kept = M.descendants(plan, n.id).length - d;
-        const ok = await RT.ui.confirm(`Delete H${L}${d ? ` and ${d} follow-up${d > 1 ? 's' : ''}` : ''}?${kept ? ` ${kept} follow-up${kept > 1 ? 's' : ''} also linked from elsewhere will stay, moved there.` : ''} You can undo this with ⌘Z.`, { title: 'Delete', okLabel: 'Delete', danger: true });
+        const ok = await RT.ui.confirm(`Delete ${L}${d ? ` and ${d} follow-up${d > 1 ? 's' : ''}` : ''}?${kept ? ` ${kept} follow-up${kept > 1 ? 's' : ''} also linked from elsewhere will stay, moved there.` : ''} You can undo this with ⌘Z.`, { title: 'Delete', okLabel: 'Delete', danger: true });
         if (ok) h.deleteNode(n.id);
         return;
       }

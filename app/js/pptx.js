@@ -1,0 +1,257 @@
+/* Research Tree — the tree as one PowerPoint slide (.pptx, 16:9), drawn with
+ * editable shapes: each card is a rounded rectangle with its text, joined to
+ * its parent by a connector, so cards can be moved and edited in PowerPoint,
+ * Keynote or Google Slides. Same layout as the image export (export.js).
+ * The file is written here, with no library: a .pptx is a zip of XML files. */
+(function (RT) {
+  'use strict';
+
+  const M = RT.model;
+
+  /* ---------- a minimal zip writer (files stored, not compressed) ---------- */
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+  function zip(files) { // [{name, text}]
+    const enc = new TextEncoder(), parts = [], central = [];
+    const d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      const head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true); // UTF-8 names
+      head.setUint16(8, 0, true); head.setUint16(10, time, true); head.setUint16(12, date, true);
+      head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+      head.setUint16(26, name.length, true); head.setUint16(28, 0, true);
+      parts.push(new Uint8Array(head.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = central.reduce((s, p) => s + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, size, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  }
+
+  /* ---------- the package around the slide ---------- */
+  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+  const rels = (list) => XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type.startsWith('http') ? type : REL + type}" Target="${target}"/>`).join('') + '</Relationships>';
+  const CT = 'application/vnd.openxmlformats-officedocument.';
+  const EMPTY_TREE = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+  const SW = 12192000, SH = 6858000; // 16:9, 13.33 × 7.5 inches
+
+  function theme(font) {
+    const c = (name, hex) => `<a:${name}><a:srgbClr val="${hex}"/></a:${name}>`;
+    const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+    const ln = (w) => `<a:ln w="${w}"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>`;
+    return XML + `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Research Tree"><a:themeElements>
+<a:clrScheme name="Research Tree"><a:dk1><a:srgbClr val="1F2328"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>${c('dk2', '555D66')}${c('lt2', 'EFEDE7')}
+${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('accent4', 'B7791F')}${c('accent5', '2F6FD6')}${c('accent6', '858B94')}${c('hlink', '3B5BDB')}${c('folHlink', '6F42C1')}</a:clrScheme>
+<a:fontScheme name="Research Tree"><a:majorFont><a:latin typeface="${font}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="${font}"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>
+<a:fmtScheme name="Research Tree"><a:fillStyleLst>${fill}${fill}${fill}</a:fillStyleLst><a:lnStyleLst>${ln(6350)}${ln(12700)}${ln(19050)}</a:lnStyleLst>
+<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+<a:bgFillStyleLst>${fill}${fill}${fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
+  }
+
+  function pkg(slideXml, title, font) {
+    const esc = xesc, now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const lvl = '<a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr>';
+    return [
+      { name: '[Content_Types].xml', text: XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/ppt/presentation.xml" ContentType="${CT}presentationml.presentation.main+xml"/>
+<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${CT}presentationml.slideMaster+xml"/>
+<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="${CT}presentationml.slideLayout+xml"/>
+<Override PartName="/ppt/slides/slide1.xml" ContentType="${CT}presentationml.slide+xml"/>
+<Override PartName="/ppt/theme/theme1.xml" ContentType="${CT}theme+xml"/>
+<Override PartName="/ppt/presProps.xml" ContentType="${CT}presentationml.presProps+xml"/>
+<Override PartName="/ppt/viewProps.xml" ContentType="${CT}presentationml.viewProps+xml"/>
+<Override PartName="/ppt/tableStyles.xml" ContentType="${CT}presentationml.tableStyles+xml"/>
+<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+<Override PartName="/docProps/app.xml" ContentType="${CT}extended-properties+xml"/></Types>` },
+      { name: '_rels/.rels', text: rels([['rId1', 'officeDocument', 'ppt/presentation.xml'], ['rId2', 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties', 'docProps/core.xml'], ['rId3', 'extended-properties', 'docProps/app.xml']]) },
+      { name: 'docProps/core.xml', text: XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(title)}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>` },
+      { name: 'docProps/app.xml', text: XML + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Research Tree</Application><Slides>1</Slides></Properties>' },
+      { name: 'ppt/presentation.xml', text: XML + `<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="${SW}" cy="${SH}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>` },
+      { name: 'ppt/_rels/presentation.xml.rels', text: rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ['rId2', 'slide', 'slides/slide1.xml'], ['rId3', 'presProps', 'presProps.xml'], ['rId4', 'viewProps', 'viewProps.xml'], ['rId5', 'theme', 'theme/theme1.xml'], ['rId6', 'tableStyles', 'tableStyles.xml']]) },
+      { name: 'ppt/presProps.xml', text: XML + `<p:presentationPr ${NS}/>` },
+      { name: 'ppt/viewProps.xml', text: XML + `<p:viewPr ${NS}><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>` },
+      { name: 'ppt/tableStyles.xml', text: XML + '<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>' },
+      { name: 'ppt/theme/theme1.xml', text: theme(font) },
+      { name: 'ppt/slideMasters/slideMaster1.xml', text: XML + `<p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${EMPTY_TREE}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle>${lvl}</p:titleStyle><p:bodyStyle>${lvl}</p:bodyStyle><p:otherStyle>${lvl}</p:otherStyle></p:txStyles></p:sldMaster>` },
+      { name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels', text: rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']]) },
+      { name: 'ppt/slideLayouts/slideLayout1.xml', text: XML + `<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${EMPTY_TREE}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>` },
+      { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', text: rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]) },
+      { name: 'ppt/slides/slide1.xml', text: slideXml },
+      { name: 'ppt/slides/_rels/slide1.xml.rels', text: rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml']]) },
+    ];
+  }
+
+  /* ---------- the slide ---------- */
+  // XML text: escaped, and without characters XML does not allow
+  const xesc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
+    .replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hex = (c) => c.replace('#', '').toUpperCase();
+  const clr = (c, alpha) => `<a:solidFill><a:srgbClr val="${hex(c)}">${alpha != null && alpha < 1 ? `<a:alpha val="${Math.round(alpha * 100000)}"/>` : ''}</a:srgbClr></a:solidFill>`;
+  const E = Math.round;
+
+  /* A run of text. o: {size (pt), color, bold, italic, font, alpha, strike} */
+  function run(text, o) {
+    if (!text) return '';
+    return `<a:r><a:rPr lang="en-US" sz="${E(o.size * 100)}"${o.bold ? ' b="1"' : ''}${o.italic ? ' i="1"' : ''}${o.strike ? ' strike="sngStrike"' : ''}${o.spc ? ` spc="${o.spc}"` : ''} dirty="0">${clr(o.color, o.alpha)}${o.font ? `<a:latin typeface="${xesc(o.font)}"/>` : ''}</a:rPr><a:t>${xesc(text)}</a:t></a:r>`;
+  }
+  const para = (runs, o) => `<a:p><a:pPr${o && o.align ? ` algn="${o.align}"` : ''}><a:lnSpc><a:spcPct val="${(o && o.line) || 100000}"/></a:lnSpc><a:spcBef><a:spcPts val="${E(((o && o.before) || 0) * 100)}"/></a:spcBef></a:pPr>${runs}<a:endParaRPr lang="en-US" sz="${E(((o && o.size) || 10) * 100)}" dirty="0"/></a:p>`;
+
+  function shape(id, name, x, y, w, h, o) {
+    const geom = o.geom || 'rect';
+    const av = o.adj != null ? `<a:avLst><a:gd name="adj" fmla="val ${o.adj}"/></a:avLst>` : '<a:avLst/>';
+    const ins = o.inset || [0, 0, 0, 0];
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xesc(name)}"/><p:cNvSpPr${o.textBox ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${Math.max(1, E(w))}" cy="${Math.max(1, E(h))}"/></a:xfrm><a:prstGeom prst="${geom}">${av}</a:prstGeom>${o.fill ? clr(o.fill, o.fillAlpha) : '<a:noFill/>'}${o.line ? `<a:ln w="${E(o.lineW || 12700)}">${clr(o.line, o.lineAlpha)}</a:ln>` : '<a:ln><a:noFill/></a:ln>'}</p:spPr>
+<p:txBody><a:bodyPr wrap="${o.wrap === false ? 'none' : 'square'}" lIns="${E(ins[0])}" tIns="${E(ins[1])}" rIns="${E(ins[2])}" bIns="${E(ins[3])}" anchor="${o.anchor || 't'}" rtlCol="0"><a:${o.fit || 'noAutofit'}/></a:bodyPr><a:lstStyle/>${o.paras || '<a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p>'}</p:txBody></p:sp>`;
+  }
+
+  function connector(id, from, to, x1, y1, x2, y2, st) {
+    const flipH = x2 < x1, flipV = y2 < y1;
+    const dash = st.dash ? `<a:prstDash val="${st.dash.startsWith('6') ? 'dash' : 'sysDash'}"/>` : '';
+    return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Connector ${id}"/><p:cNvCxnSpPr>${from ? `<a:stCxn id="${from}" idx="3"/>` : ''}${to ? `<a:endCxn id="${to}" idx="1"/>` : ''}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>
+<p:spPr><a:xfrm${flipH ? ' flipH="1"' : ''}${flipV ? ' flipV="1"' : ''}><a:off x="${E(Math.min(x1, x2))}" y="${E(Math.min(y1, y2))}"/><a:ext cx="${E(Math.abs(x2 - x1))}" cy="${E(Math.abs(y2 - y1))}"/></a:xfrm><a:prstGeom prst="curvedConnector3"><a:avLst/></a:prstGeom><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:cxnSp>`;
+  }
+
+  /* A link that loops round on the right (its child is not in a later column),
+   * drawn as a freeform curve like in the app. Points in EMU. */
+  function loop(id, x1, y1, xe, y2, st) {
+    const out = Math.max(x1, xe) + 44 * st.s;
+    const x0 = Math.min(x1, xe), y0 = Math.min(y1, y2), w = Math.max(1, out - x0), h = Math.max(1, Math.abs(y2 - y1));
+    const P = (x, y) => `<a:pt x="${E(x - x0)}" y="${E(y - y0)}"/>`;
+    const dash = st.dash ? '<a:prstDash val="dash"/>' : '';
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Link ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(x0)}" y="${E(y0)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>
+<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${E(w)}" h="${E(h)}" fill="none"><a:moveTo>${P(x1, y1)}</a:moveTo><a:cubicBezTo>${P(out, y1)}${P(out, y2)}${P(xe + 22 * st.s, y2)}</a:cubicBezTo><a:lnTo>${P(xe, y2)}</a:lnTo></a:path></a:pathLst></a:custGeom>
+<a:noFill/><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:sp>`;
+  }
+
+  const edgeState = (parent, branch) =>
+    parent.status === 'abandoned' ? 'off' : !parent.outcome ? 'pending' : parent.outcome === branch ? 'on' : 'off';
+
+  function slide(plan) {
+    const X = RT.exporter, PAL = X.PAL;
+    const font = M.fontOf(plan).office, mono = 'Consolas';
+    const { idx, items, size } = X.layout(plan, 0);
+    const IN = 914400;
+    const top = 1.05 * IN, bottom = SH - 0.5 * IN, left = 0.45 * IN, right = SW - 0.45 * IN;
+    const s = Math.min((right - left) / size.w, (bottom - top) / size.h, 9525 * 1.3); // EMU per pixel
+    const ox = left + Math.max(0, (right - left - size.w * s) / 2), oy = top;
+    const px = (v) => v * s, pt = (v) => (v * s) / 12700 * 0.96; // px of the layout → EMU, → points
+    const X0 = (v) => ox + px(v), Y0 = (v) => oy + px(v);
+    const memo = {};
+    let nid = 2;
+    const out = [];
+
+    // title and question(s)
+    const sub = plan.questions.length > 1 ? plan.questions.map((q, i) => `RQ${i + 1}: ${q.text.trim() || '…'}`).join('   ·   ') : plan.questions[0].text.trim();
+    out.push(shape(nid++, 'Title', left, 0.32 * IN, right - left, 0.45 * IN, { textBox: true, wrap: true, fit: 'normAutofit',
+      paras: para(run(plan.title.trim() || 'Untitled research plan', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
+    if (sub) {
+      out.push(shape(nid++, 'Research question', left, 0.72 * IN, right - left, 0.3 * IN, { textBox: true, fit: 'normAutofit',
+        paras: para(run(sub, { size: 13, italic: true, color: PAL.ink2, font }), { size: 13 }) }));
+    }
+
+    // level labels
+    for (const l of RT.tree.levelList(plan, idx, items)) {
+      out.push(shape(nid++, 'Level', X0(l.x), Y0(16), px(RT.tree.CARD_W + 40), px(18), { textBox: true, wrap: false,
+        paras: para(run(l.text.toUpperCase(), { size: Math.max(6, pt(10.5)), bold: true, color: l.done ? PAL.supported : PAL.ink3, spc: 60 }), {}) }));
+    }
+
+    // card ids first: connectors refer to them (drawing order is the order in the file)
+    const ids = new Map();
+    items.forEach((it) => ids.set(it, nid++));
+
+    // edges: each child to its main parent, then the extra parents (dashed)
+    const W = RT.tree.CARD_W;
+    const byKey = new Map(items.map((it) => [it.key, it]));
+    const dots = [];
+    const edge = (p, it, cls, branch, dy) => {
+      const st = X.edgeStyle(cls);
+      const x1 = p.x + W, y1 = p.y + p.h / 2, x2 = it.x, y2 = it.y + (dy == null ? it.h / 2 : dy);
+      if (x2 < x1) { // the child is not in a later column: loop round and enter from the right
+        out.push(loop(nid++, X0(x1), Y0(y1), X0(x2 + W), Y0(y2), Object.assign({ s }, st)));
+        if (branch) dots.push({ x: x2 + W + 14, y: y2, icon: M.ICON[branch], st });
+        return;
+      }
+      out.push(connector(nid++, ids.get(p), dy == null ? ids.get(it) : 0, X0(x1), Y0(y1), X0(x2), Y0(y2), st));
+      if (branch) dots.push({ x: x2 - 14, y: y2, icon: M.ICON[branch], st });
+    };
+    for (const it of items) {
+      const p = it.parent;
+      if (!p || p.kind === 'top') continue;
+      if (p.kind === 'question') { edge(p, it, 'e-root', null); continue; }
+      edge(p, it, `e-${it.node.branch} e-${edgeState(p.node, it.node.branch)}`, it.node.branch);
+    }
+    for (const it of items) {
+      if (it.kind !== 'node') continue;
+      it.node.links.forEach((l, i) => {
+        const p = byKey.get(l.from);
+        if (p) edge(p, it, `e-link e-${l.branch} e-${edgeState(p.node, l.branch)}`, l.branch, Math.min(it.h - 12, it.h / 2 + 20 * (i + 1)));
+      });
+    }
+    for (const d of dots) {
+      const r = 8;
+      out.push(shape(nid++, 'Outcome', X0(d.x - r), Y0(d.y - r), px(2 * r), px(2 * r), { geom: 'ellipse', fill: PAL.bg, line: d.st.color, lineAlpha: Math.max(d.st.op, 0.5), lineW: 1.4 * s, anchor: 'ctr', wrap: false,
+        paras: para(run(d.icon, { size: Math.max(5, pt(9.5)), bold: true, color: d.st.color, alpha: Math.max(d.st.op, 0.5) }), { align: 'ctr' }) }));
+    }
+
+    // cards
+    const H = X.HEAD, PADX = X.PAD_X;
+    items.forEach((it) => {
+      const n = it.node, v = n ? M.visual(n) : null;
+      const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
+      const a = n && M.pathState(plan, n, memo) === 'off' ? 0.5 : 1;
+      const head = n
+        ? run(idx.tag(n.id), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
+          + run('   ' + M.badge(n).toUpperCase(), { size: pt(9.5), bold: true, color: st, alpha: a, spc: 40 })
+          + (n.confidence != null ? run('   ' + n.confidence + '%', { size: pt(10), bold: true, color: PAL.ink2, alpha: a }) : '')
+          + (n.test.lockedAt ? run('   locked', { size: pt(9.5), color: PAL.ink3, alpha: a }) : '')
+        : run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: st, font: mono }) + run('   RESEARCH QUESTION', { size: pt(9.5), bold: true, color: st, spc: 40 });
+      const ps = [para(head, { size: pt(12) })];
+      ps.push(para(run(it.c.hyp.join(' '), { size: pt(13.5), bold: true, color: PAL.ink, font, alpha: a, strike: v === 'abandoned' }), { before: pt(8), line: 96000, size: pt(13.5) }));
+      for (const r of it.c.rows) {
+        ps.push(para(run(r.tag ? r.tag + ' ' : '', { size: pt(11), bold: true, color: /(^|·)C/.test(r.tag) ? st : PAL.ink3, font: mono, alpha: a })
+          + run(r.lines.join(' '), { size: pt(12), color: r.color, font, alpha: a }), { before: pt(4), size: pt(12) }));
+      }
+      out.push(shape(ids.get(it), n ? idx.tag(n.id) : M.rqLabel(plan, it.q.id), X0(it.x), Y0(it.y), px(W), px(it.h), {
+        geom: 'roundRect', adj: E((10 / Math.min(W, it.h)) * 100000), fill: n ? '#ffffff' : stBg, line: st, lineAlpha: a, lineW: Math.max(9525, 1.6 * s),
+        inset: [px(4 + PADX), px(6), px(PADX - 2), px(4)], paras: ps.join(''),
+      }));
+    });
+
+    // legend
+    const keys = ['planned', 'running', 'supported', 'refuted', 'inconclusive', 'abandoned'];
+    const legend = keys.map((k) => run('■ ', { size: 10, color: PAL[k] }) + run(k[0].toUpperCase() + k.slice(1) + '     ', { size: 10, color: PAL.ink2, font })).join('');
+    out.push(shape(nid++, 'Legend', left, SH - 0.42 * IN, right - left, 0.28 * IN, { textBox: true, wrap: false, paras: para(legend, {}) }));
+    out.push(shape(nid++, 'Credit', left, SH - 0.42 * IN, right - left, 0.28 * IN, { textBox: true, wrap: false,
+      paras: para(run(RT.util.date(new Date().toISOString()) + ' · Research Tree', { size: 9, color: PAL.ink3, font }), { align: 'r' }) }));
+
+    return XML + `<p:sld ${NS}><p:cSld><p:spTree>${EMPTY_TREE}\n${out.join('\n')}\n</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+  }
+
+  function pptx(plan) {
+    return zip(pkg(slide(plan), plan.title.trim() || 'Research plan', M.fontOf(plan).office));
+  }
+
+  RT.pptx = { slide: pptx, zip };
+})(window.RT);
