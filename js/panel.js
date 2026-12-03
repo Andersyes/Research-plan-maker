@@ -1,0 +1,205 @@
+/* Research Tree — the side panel: edits the research question or the selected
+ * hypothesis, its test, outcome, conclusion and evidence. Text fields write to
+ * the plan as you type; buttons change the plan and redraw the panel. */
+(function (RT) {
+  'use strict';
+
+  const M = RT.model;
+  const esc = (s) => RT.util.esc(s);
+  let host = null, h = null;
+
+  function init(handlers) {
+    h = handlers;
+    host = document.getElementById('panel');
+    host.addEventListener('input', onInput);
+    host.addEventListener('click', onClick);
+  }
+
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+
+  function render() {
+    const plan = h.getPlan(), sel = h.getSelection();
+    const n = sel && sel !== 'question' ? plan.nodes[sel] : null;
+    const scroll = host.scrollTop;
+    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan, sel === 'question');
+    host.querySelectorAll('textarea').forEach(grow);
+    host.scrollTop = scroll;
+  }
+
+  function focusFirst() {
+    const t = host.querySelector('textarea:not(:disabled)');
+    if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+
+  /* ---------- the plan itself ---------- */
+  function planHTML(plan) {
+    const s = M.stats(plan);
+    const stat = (k, label) => `<div class="stat st-${k}"><b>${s[k]}</b><span>${label}</span></div>`;
+    return `<div class="panel-inner">
+      <div class="p-kicker">Research plan</div>
+      <div class="field"><label for="f-title">Title</label>
+        <input type="text" id="f-title" data-bind="plan.title" value="${esc(plan.title)}"></div>
+      <div class="field"><label for="f-q">Research question <span class="hint">— the root of the tree</span></label>
+        <textarea id="f-q" data-bind="plan.question" rows="2" placeholder="What do you want to find out?">${esc(plan.question)}</textarea></div>
+      <div class="field"><label for="f-ctx">Context <span class="hint">background, motivation, constraints</span></label>
+        <textarea id="f-ctx" data-bind="plan.context" rows="3" placeholder="Why this question matters, what is already known, what you can and cannot do…">${esc(plan.context)}</textarea></div>
+      <div class="section"><button type="button" data-act="add-root">+ ${s.total ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}</button></div>
+      ${s.total ? `<div class="section"><h3>Progress</h3><div class="stats">
+        ${stat('planned', 'planned')}${stat('running', 'running')}${stat('supported', 'supported')}
+        ${stat('refuted', 'refuted')}${stat('inconclusive', 'inconclusive')}${stat('abandoned', 'abandoned')}
+      </div></div>` : ''}
+      <div class="section help"><h3>How it works</h3><ol>
+        <li>Each card is a <b>hypothesis</b> (H) with the <b>test</b> (T) that will decide it.</li>
+        <li>Before running the test, write your prediction and what would count as supported or refuted, then <b>lock</b> it. The date is kept.</li>
+        <li>When the test is done, record the <b>outcome</b> — supported, refuted or inconclusive — and write the <b>conclusion</b> (C).</li>
+        <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it.</li>
+        <li>The path your results actually took becomes the <b>research story</b>.</li>
+      </ol></div>
+    </div>`;
+  }
+
+  /* ---------- one hypothesis ---------- */
+  function nodeHTML(plan, n) {
+    const idx = M.index(plan), L = idx.label[n.id], t = n.test, locked = !!t.lockedAt;
+    const dis = locked ? ' disabled' : '';
+    const D = RT.util.date;
+
+    const crumbs = [];
+    for (let c = n; c.parentId; c = plan.nodes[c.parentId]) {
+      const p = plan.nodes[c.parentId];
+      crumbs.unshift(`<a href="#" data-act="goto" data-id="${p.id}">H${idx.label[p.id]}</a><span class="cr-b b-${c.branch}" title="if ${c.branch}">${M.ICON[c.branch]}</span>›`);
+    }
+    crumbs.unshift('<a href="#" data-act="goto" data-id="question">RQ</a>›');
+    crumbs.push(`<span>H${L}</span>`);
+
+    const field = (id, bind, label, hint, ph, val, rows) => `<div class="field"><label for="${id}">${label}${hint ? ` <span class="hint">${hint}</span>` : ''}</label>
+      <textarea id="${id}" data-bind="${bind}" rows="${rows || 2}" placeholder="${ph}"${bind.startsWith('test.') ? dis : ''}>${esc(val)}</textarea></div>`;
+
+    const chip = (act, v, label, on, colorKey) =>
+      `<button type="button" class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}" style="--c:var(--${colorKey});--c-bg:var(--${colorKey}-bg)">${label}</button>`;
+
+    const amends = t.amendments.length ? `<details class="amends"><summary>Amended ${t.amendments.length} time${t.amendments.length > 1 ? 's' : ''} after locking</summary><ul>
+      ${t.amendments.map((a) => `<li><b>${esc(D(a.at, true))}</b> — ${esc(a.reason)}<br><span class="hint">Before: ${esc(a.previous.prediction || '(no prediction)')}</span></li>`).join('')}
+    </ul></details>` : '';
+
+    const kids = idx.children(n.id);
+    const next = M.OUTCOMES.map((b) => {
+      const ks = kids.filter((k) => k.branch === b);
+      return `<div class="nx-row"><span class="nx-b b-${b}">${M.ICON[b]} If ${b}</span>
+        ${ks.map((k) => `<a href="#" class="linklike" data-act="goto" data-id="${k.id}" title="${esc(k.hypothesis)}">H${idx.label[k.id]}</a>`).join(' ')}
+        <button type="button" data-act="add-child" data-b="${b}">+ Add</button></div>`;
+    }).join('');
+
+    const desc = M.descendants(plan, n.id).length;
+
+    return `<div class="panel-inner st-${M.visual(n)}">
+      <div class="p-head"><span class="p-id">H${L}</span><span class="p-badge">${M.badge(n)}</span></div>
+      <nav class="crumbs">${crumbs.join(' ')}</nav>
+      ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
+
+      <div class="section"><h3><span class="tag">T${L}</span>Test</h3>
+        ${locked ? `<div class="lockbar">🔒 Prediction locked on ${esc(D(t.lockedAt, true))}<span class="spacer"></span><button type="button" data-act="amend">Amend…</button></div>` : ''}
+        ${field('f-method', 'test.method', 'Method', 'how you will test it', 'Design, sample, measurements, analysis…', t.method, 2)}
+        ${field('f-pred', 'test.prediction', 'Prediction', 'what you expect to observe', 'If the hypothesis is true, we will see…', t.prediction, 2)}
+        ${field('f-sup', 'test.supportedIf', 'Counts as supported if', '', 'e.g. difference ≥ 20 %, p < 0.05', t.supportedIf, 1)}
+        ${field('f-ref', 'test.refutedIf', 'Counts as refuted if', '', 'e.g. difference < 5 %', t.refutedIf, 1)}
+        <div class="field"><label for="f-est">Estimate <span class="hint">time, cost, resources</span></label>
+          <input type="text" id="f-est" data-bind="test.estimate" value="${esc(t.estimate)}" placeholder="e.g. 2 weeks, €300, the lab's PCR machine"${dis}></div>
+        ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
+          <span class="hint">Freezes the test and prediction with today's date, before you run it.</span></div>` : ''}
+        ${amends}
+      </div>
+
+      <div class="section"><h3>Status</h3><div class="chips">
+        ${M.STATUSES.map((s) => chip('status', s, M.STATUS_LABEL[s], n.status === s, s)).join('')}
+      </div></div>
+
+      <div class="section"><h3>Outcome</h3><div class="chips">
+        ${M.OUTCOMES.map((o) => chip('outcome', o, M.ICON[o] + ' ' + M.OUTCOME_LABEL[o], n.outcome === o, o)).join('')}
+      </div>
+      ${n.outcome && !locked ? '<p class="warn">⚠ The prediction was not locked before this outcome was recorded. The research story will say so.</p>' : ''}
+      ${n.outcome && n.concludedAt ? `<p class="hint">Outcome recorded ${esc(D(n.concludedAt, true))}</p>` : ''}
+      </div>
+
+      <div class="section"><h3><span class="tag">C${L}</span>Conclusion</h3>
+        <textarea id="f-concl" data-bind="conclusion" rows="3" placeholder="What did you learn? What does it mean for the research question?">${esc(n.conclusion)}</textarea></div>
+
+      <div class="section"><h3>Evidence</h3>
+        ${n.evidence.map((e, i) => `<div class="ev-row">
+          <input type="text" data-ev="${i}" data-evf="label" value="${esc(e.label)}" placeholder="Label" aria-label="Label">
+          <input type="text" data-ev="${i}" data-evf="url" value="${esc(e.url)}" placeholder="Link, DOI or file path" aria-label="Link">
+          ${/^https?:\/\//i.test(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener" title="Open">↗</a>` : ''}
+          <button type="button" class="icon" data-act="ev-del" data-i="${i}" title="Remove" aria-label="Remove">✕</button></div>`).join('')}
+        <button type="button" data-act="ev-add">+ Add a link or file</button></div>
+
+      <div class="section"><h3>Notes</h3>
+        <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Problems, ideas, people to ask…">${esc(n.notes)}</textarea></div>
+
+      <div class="section"><h3>Next hypotheses</h3>${next}</div>
+
+      <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete H${L}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
+    </div>`;
+  }
+
+  /* ---------- events ---------- */
+  function current() {
+    const plan = h.getPlan(), sel = h.getSelection();
+    return { plan, n: sel && sel !== 'question' ? plan.nodes[sel] : null };
+  }
+
+  function onInput(e) {
+    const t = e.target;
+    if (t.tagName === 'TEXTAREA') grow(t);
+    const { plan, n } = current();
+    const b = t.dataset.bind;
+    if (b) {
+      const [head, key] = b.split('.');
+      const obj = head === 'plan' ? plan : head === 'test' ? n && n.test : n;
+      const k = head === 'plan' || head === 'test' ? key : head;
+      if (!obj) return;
+      obj[k] = t.value;
+      h.change({ typing: true });
+      return;
+    }
+    if (t.dataset.ev != null && n) {
+      const ev = n.evidence[+t.dataset.ev];
+      if (ev) { ev[t.dataset.evf] = t.value; h.change({ typing: true }); }
+    }
+  }
+
+  function onClick(e) {
+    const a = e.target.closest('[data-act]');
+    if (!a) return;
+    const act = a.dataset.act, v = a.dataset.v;
+    const { plan, n } = current();
+    if (act === 'goto') { e.preventDefault(); h.select(a.dataset.id, true); return; }
+    if (act === 'add-root') { h.addHypothesis(null, null); return; }
+    if (!n) return;
+    switch (act) {
+      case 'status': M.setStatus(n, v); break;
+      case 'outcome': M.setOutcome(n, v); break;
+      case 'lock': M.lock(n); break;
+      case 'amend': {
+        const r = window.prompt('Why are you changing the locked prediction?\nThis note and the old prediction stay in the record.');
+        if (r === null) return;
+        M.amend(n, r.trim() || '(no reason given)');
+        break;
+      }
+      case 'ev-add': n.evidence.push({ label: '', url: '' }); break;
+      case 'ev-del': n.evidence.splice(+a.dataset.i, 1); break;
+      case 'add-child': h.addHypothesis(n.id, a.dataset.b); return;
+      case 'delete': {
+        const L = M.index(plan).label[n.id], d = M.descendants(plan, n.id).length;
+        if (!window.confirm(`Delete H${L}${d ? ` and its ${d} follow-up${d > 1 ? 's' : ''}` : ''}? You can undo this with ⌘Z.`)) return;
+        h.deleteNode(n.id);
+        return;
+      }
+      default: return;
+    }
+    h.change();
+    render();
+    if (act === 'ev-add') { const ins = host.querySelectorAll('[data-evf="label"]'); if (ins.length) ins[ins.length - 1].focus(); }
+  }
+
+  RT.panel = { init, render, focusFirst };
+})(window.RT);

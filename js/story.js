@@ -1,0 +1,190 @@
+/* Research Tree — the research story: the path the results actually took,
+ * written out as text. One collection step, two writers (HTML and Markdown). */
+(function (RT) {
+  'use strict';
+
+  const M = RT.model;
+  const esc = (s) => RT.util.esc(s);
+  const D = (iso) => RT.util.date(iso);
+  const sentence = (t) => { t = (t || '').trim(); return t && !/[.!?…:;)"”]$/.test(t) ? t + '.' : t; };
+
+  /* Walk from each first-level hypothesis, following the branch each outcome
+   * chose. Done nodes tell the story; the first untested node on each line is
+   * a next step; follow-ups written for the branch not taken are kept aside. */
+  function collect(plan) {
+    const idx = M.index(plan);
+    const chapters = [], open = [], notTaken = [];
+    for (const r of idx.roots) {
+      const entries = [];
+      const walk = (n, via) => {
+        if (n.status === 'abandoned') { entries.push({ n, via, kind: 'abandoned' }); return; }
+        if (!n.outcome) { open.push({ n, via }); return; }
+        entries.push({ n, via, kind: 'done' });
+        for (const c of idx.children(n.id)) {
+          if (c.branch === n.outcome) walk(c, n);
+          else if (c.hypothesis.trim()) notTaken.push({ n: c, via: n });
+        }
+      };
+      walk(r, null);
+      chapters.push({ root: r, entries });
+    }
+    const done = chapters.flatMap((c) => c.entries.filter((e) => e.kind === 'done'));
+    const conclusions = done.filter((e) => e.n.conclusion.trim()).map((e) => e.n);
+    const flags = [];
+    for (const { n } of done) {
+      if (!n.test.lockedAt) flags.push({ n, text: 'the outcome was recorded without a locked prediction' });
+      if (n.test.amendments.length) flags.push({ n, text: `the prediction was amended ${n.test.amendments.length} time${n.test.amendments.length > 1 ? 's' : ''} after locking (${n.test.amendments.map((a) => a.reason).join('; ')})` });
+    }
+    return { idx, chapters, open, notTaken, conclusions, flags, stats: M.stats(plan) };
+  }
+
+  const statusWord = (n) => (n.status === 'running' ? 'running' : n.status === 'done' ? 'done, outcome not recorded' : 'planned');
+
+  /* ---------- HTML ---------- */
+  function html(plan) {
+    const s = collect(plan), L = s.idx.label;
+    const lbl = (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${p}${L[n.id]}</a>`;
+    const txt = (t) => esc(t).replace(/\n/g, '<br>');
+    const out = [];
+    out.push(`<h1>${esc(plan.title || 'Untitled research plan')}</h1>`);
+    out.push(plan.question.trim() ? `<p class="rq">${txt(plan.question)}</p>` : '<p class="empty">No research question yet.</p>');
+    if (plan.context.trim()) out.push(`<p>${txt(plan.context)}</p>`);
+    out.push(`<p class="meta">${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${esc(RT.util.date(new Date().toISOString()))}</p>`);
+
+    out.push('<h2>What we have learned</h2>');
+    out.push(s.conclusions.length
+      ? `<ol class="concl">${s.conclusions.map((n) => `<li>${lbl(n, 'C')}<span>${txt(n.conclusion)}</span></li>`).join('')}</ol>`
+      : '<p class="empty">No conclusions yet. They appear here as tests are completed.</p>');
+
+    out.push('<h2>The story</h2>');
+    const multi = s.chapters.length > 1;
+    let any = false;
+    for (const ch of s.chapters) {
+      if (!ch.entries.length) continue;
+      any = true;
+      if (multi) out.push(`<h3>Line of inquiry ${L[ch.root.id]}</h3>`);
+      for (const e of ch.entries) out.push(entryHTML(e, lbl, txt, L));
+    }
+    if (!any) out.push('<p class="empty">The story starts when the first test has a result.</p>');
+
+    out.push('<h2>Where we are now</h2>');
+    out.push(s.open.length ? `<ul>${s.open.map(({ n, via }) => {
+      const t = n.test;
+      return `<li>${lbl(n, 'H')} ${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written yet)</span>'} <i>— ${statusWord(n)}${via ? `, after H${L[via.id]} was ${M.OUTCOME_LABEL[via.outcome].toLowerCase()}` : ''}.</i>
+        ${t.method.trim() ? `<br><span class="k">Test</span>${txt(sentence(t.method))}` : ''}
+        ${t.prediction.trim() ? `<br><span class="k">Prediction</span>${txt(sentence(t.prediction))} ${t.lockedAt ? `<i>(locked ${esc(D(t.lockedAt))})</i>` : '<i>(not locked yet)</i>'}` : ''}
+        ${t.estimate.trim() ? `<br><span class="k">Estimate</span>${txt(t.estimate)}` : ''}</li>`;
+    }).join('')}</ul>` : '<p class="empty">Nothing open. Add a hypothesis to continue.</p>');
+
+    if (s.notTaken.length) {
+      out.push('<h2>Prepared but not needed</h2><ul>');
+      out.push(s.notTaken.map(({ n, via }) => `<li>${lbl(n, 'H')} ${txt(n.hypothesis)} <i>— would have followed if H${L[via.id]} had been ${n.branch}.</i></li>`).join(''));
+      out.push('</ul>');
+    }
+    if (s.flags.length) {
+      out.push('<h2>Notes on the record</h2><ul>');
+      out.push(s.flags.map((f) => `<li>${lbl(f.n, 'H')} ${esc(sentence(f.text.charAt(0).toUpperCase() + f.text.slice(1)))}</li>`).join(''));
+      out.push('</ul>');
+    }
+    return out.join('\n');
+  }
+
+  function entryHTML(e, lbl, txt, L) {
+    const n = e.n, t = n.test;
+    const via = e.via ? `<p class="via">Because H${L[e.via.id]} was ${M.OUTCOME_LABEL[e.via.outcome].toLowerCase()}:</p>` : '';
+    const head = `<h4>${lbl(n, 'H')}${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written)</span>'}</h4>`;
+    if (e.kind === 'abandoned') {
+      const why = n.notes.trim() || n.conclusion.trim();
+      return `<div class="st-entry st-abandoned">${via}${head}<p><span class="res">Set aside.</span> ${why ? txt(sentence(why)) : ''}</p></div>`;
+    }
+    const p = [];
+    if (t.method.trim()) p.push(`<p><span class="k">Test T${L[n.id]}</span>${txt(sentence(t.method))}</p>`);
+    if (t.prediction.trim()) {
+      const crit = [t.supportedIf.trim() && `supported if ${t.supportedIf.trim()}`, t.refutedIf.trim() && `refuted if ${t.refutedIf.trim()}`].filter(Boolean).join('; ');
+      p.push(`<p><span class="k">Prediction</span>${txt(sentence(t.prediction))}${crit ? ' ' + txt(sentence(crit.charAt(0).toUpperCase() + crit.slice(1))) : ''}
+        ${t.lockedAt ? `<i>Locked ${esc(D(t.lockedAt))}.</i>` : '<span class="flag">Not locked before the result.</span>'}</p>`);
+    }
+    p.push(`<p><span class="k">Result</span><span class="res">${M.OUTCOME_LABEL[n.outcome]}</span>${n.concludedAt ? ` <i>(${esc(D(n.concludedAt))})</i>` : ''}</p>`);
+    if (n.conclusion.trim()) p.push(`<p><span class="k">C${L[n.id]}</span>${txt(n.conclusion)}</p>`);
+    const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
+    if (ev.length) p.push(`<p><span class="k">Evidence</span>${ev.map((x) => /^https?:\/\//i.test(x.url)
+      ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label || x.url)}</a>`
+      : `${esc(x.label || x.url)}${x.label && x.url ? ` <code>${esc(x.url)}</code>` : ''}`).join(', ')}</p>`);
+    return `<div class="st-entry st-${n.outcome}">${via}${head}${p.join('')}</div>`;
+  }
+
+  /* ---------- Markdown ---------- */
+  function markdown(plan) {
+    const s = collect(plan), L = s.idx.label;
+    const o = [];
+    o.push(`# ${plan.title || 'Untitled research plan'}`, '');
+    if (plan.question.trim()) o.push(`**Research question:** ${plan.question.trim()}`, '');
+    if (plan.context.trim()) o.push(plan.context.trim(), '');
+    o.push(`_${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${D(new Date().toISOString())} with Research Tree_`, '');
+
+    o.push('## What we have learned', '');
+    if (s.conclusions.length) s.conclusions.forEach((n) => o.push(`- **C${L[n.id]}** — ${n.conclusion.trim()}`));
+    else o.push('_No conclusions yet._');
+    o.push('');
+
+    o.push('## The story', '');
+    const multi = s.chapters.length > 1;
+    for (const ch of s.chapters) {
+      if (!ch.entries.length) continue;
+      if (multi) o.push(`### Line of inquiry ${L[ch.root.id]}`, '');
+      for (const e of ch.entries) {
+        const n = e.n, t = n.test;
+        o.push(`${multi ? '####' : '###'} H${L[n.id]} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
+        if (e.via) o.push(`_Because H${L[e.via.id]} was ${M.OUTCOME_LABEL[e.via.outcome].toLowerCase()}._`, '');
+        if (e.kind === 'abandoned') { o.push(`**Set aside.** ${sentence(n.notes || n.conclusion)}`.trim(), ''); continue; }
+        if (t.method.trim()) o.push(`**Test T${L[n.id]}:** ${sentence(t.method)}`, '');
+        if (t.prediction.trim()) {
+          const crit = [t.supportedIf.trim() && `supported if ${t.supportedIf.trim()}`, t.refutedIf.trim() && `refuted if ${t.refutedIf.trim()}`].filter(Boolean).join('; ');
+          o.push(`**Prediction:** ${sentence(t.prediction)}${crit ? ` (${crit})` : ''} ${t.lockedAt ? `_Locked ${D(t.lockedAt)}._` : '_Not locked before the result._'}`, '');
+        }
+        o.push(`**Result:** ${M.OUTCOME_LABEL[n.outcome]}${n.concludedAt ? ` (${D(n.concludedAt)})` : ''}`, '');
+        if (n.conclusion.trim()) o.push(`**C${L[n.id]}:** ${n.conclusion.trim()}`, '');
+        const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
+        if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
+      }
+    }
+
+    o.push('## Where we are now', '');
+    if (s.open.length) s.open.forEach(({ n }) => {
+      const t = n.test;
+      o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim() || '(hypothesis not written yet)'} _(${statusWord(n)})_`);
+      if (t.method.trim()) o.push(`  - Test: ${sentence(t.method)}`);
+      if (t.prediction.trim()) o.push(`  - Prediction: ${sentence(t.prediction)} ${t.lockedAt ? `_(locked ${D(t.lockedAt)})_` : '_(not locked yet)_'}`);
+      if (t.estimate.trim()) o.push(`  - Estimate: ${t.estimate.trim()}`);
+    });
+    else o.push('_Nothing open._');
+    o.push('');
+
+    if (s.notTaken.length) {
+      o.push('## Prepared but not needed', '');
+      s.notTaken.forEach(({ n, via }) => o.push(`- **H${L[n.id]}** — ${n.hypothesis.trim()} _(would have followed if H${L[via.id]} had been ${n.branch})_`));
+      o.push('');
+    }
+    if (s.flags.length) {
+      o.push('## Notes on the record', '');
+      s.flags.forEach((f) => o.push(`- **H${L[f.n.id]}**: ${f.text}.`));
+      o.push('');
+    }
+    return o.join('\n');
+  }
+
+  let host = null, h = null;
+  function init(handlers) {
+    h = handlers;
+    host = document.getElementById('story');
+    host.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-goto]');
+      if (!a) return;
+      e.preventDefault();
+      h.showInTree(a.dataset.goto);
+    });
+  }
+  function render() { host.innerHTML = html(h.getPlan()); }
+
+  RT.story = { init, render, html, markdown, collect };
+})(window.RT);
