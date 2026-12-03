@@ -1,0 +1,166 @@
+{
+  "format": "research-tree",
+  "version": 1,
+  "title": "Slow tomatoes in greenhouse B",
+  "question": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
+  "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
+  "createdAt": "2026-08-28T09:00:00.000Z",
+  "updatedAt": "2026-09-28T08:00:00.000Z",
+  "seq": 6,
+  "nodes": {
+    "ex-light": {
+      "id": "ex-light",
+      "parentId": null,
+      "branch": null,
+      "seq": 1,
+      "hypothesis": "Plants in greenhouse B receive less light than plants in A.",
+      "test": {
+        "method": "Measure photosynthetically active radiation (PAR) at canopy height in both greenhouses, every hour from 8:00 to 18:00, for 5 days.",
+        "prediction": "The daily light integral (DLI) in B is at least 15 % lower than in A.",
+        "supportedIf": "DLI in B is ≥ 15 % lower on at least 4 of the 5 days",
+        "refutedIf": "DLI differs by less than 5 %",
+        "estimate": "1 week, borrowed PAR meter",
+        "lockedAt": "2026-09-01T08:12:00.000Z",
+        "amendments": []
+      },
+      "status": "done",
+      "outcome": "refuted",
+      "conclusion": "Light is not the cause: the DLI was within 3 % between the two greenhouses on all five days.",
+      "concludedAt": "2026-09-09T16:40:00.000Z",
+      "evidence": [
+        {
+          "label": "PAR log",
+          "url": "data/par-log-2026-09.csv"
+        }
+      ],
+      "notes": "",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-shade": {
+      "id": "ex-shade",
+      "parentId": "ex-light",
+      "branch": "supported",
+      "seq": 2,
+      "hypothesis": "Shade from the new storage shed cuts the morning light in B.",
+      "test": {
+        "method": "Map the shed's shadow on the greenhouse every 30 minutes on a clear morning.",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-nitrogen": {
+      "id": "ex-nitrogen",
+      "parentId": "ex-light",
+      "branch": "refuted",
+      "seq": 3,
+      "hypothesis": "Plants in B are short of nitrogen.",
+      "test": {
+        "method": "Soil test (N, P, K, pH) from 6 pots per greenhouse; leaf chlorophyll with a SPAD meter on 20 plants in each.",
+        "prediction": "Lower soil nitrate and lower SPAD readings in B.",
+        "supportedIf": "nitrate in B is ≥ 30 % lower and SPAD is lower (t-test, p < 0.05)",
+        "refutedIf": "no difference in nitrate or SPAD",
+        "estimate": "2 weeks, lab fee €120",
+        "lockedAt": "2026-09-10T09:05:00.000Z",
+        "amendments": []
+      },
+      "status": "done",
+      "outcome": "supported",
+      "conclusion": "Plants in B are nitrogen-deficient: soil nitrate is 41 % lower and SPAD readings 18 % lower (p = 0.003). P, K and pH do not differ.",
+      "concludedAt": "2026-09-24T14:20:00.000Z",
+      "evidence": [
+        {
+          "label": "Soil lab report",
+          "url": "reports/soil-lab-2026-09.pdf"
+        }
+      ],
+      "notes": "",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-clog": {
+      "id": "ex-clog",
+      "parentId": "ex-nitrogen",
+      "branch": "supported",
+      "seq": 4,
+      "hypothesis": "The fertigation line in B delivers less fertiliser because its emitters are partly clogged.",
+      "test": {
+        "method": "Measure the flow of every emitter in both greenhouses over 10 minutes; inspect the filters.",
+        "prediction": "Mean emitter flow in B is at least 20 % below A, with visibly clogged emitters.",
+        "supportedIf": "flow in B is ≥ 20 % lower and clogged emitters are found",
+        "refutedIf": "flow in B is within 5 % of A",
+        "estimate": "2 days",
+        "lockedAt": "2026-09-28T07:50:00.000Z",
+        "amendments": []
+      },
+      "status": "running",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-leach": {
+      "id": "ex-leach",
+      "parentId": "ex-nitrogen",
+      "branch": "supported",
+      "seq": 5,
+      "hypothesis": "B's watering schedule over-waters the pots and washes the nitrogen out.",
+      "test": {
+        "method": "Collect and weigh the drainage water from 6 pots per greenhouse for a week, and test its nitrate.",
+        "prediction": "More drainage, and more nitrate in it, in B than in A.",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    },
+    "ex-root": {
+      "id": "ex-root",
+      "parentId": null,
+      "branch": null,
+      "seq": 6,
+      "hypothesis": "A soil-borne root disease slows growth in B.",
+      "test": {
+        "method": "Uproot 5 plants per greenhouse and inspect the roots; send samples to the plant clinic if lesions are found.",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "status": "abandoned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "A quick inspection of 5 plants showed healthy white roots. Revisit if the nitrogen line of inquiry fails.",
+      "collapsed": false,
+      "createdAt": "2026-08-28T09:00:00.000Z"
+    }
+  }
+}
