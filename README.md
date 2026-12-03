@@ -205,3 +205,15 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/js/app.js` | State, undo, drafts, saving and Autosave, opening files and drops, shortcuts |
 | `src-tauri/` | The desktop app: window, dialogs and file access (`tauri.conf.json`, `capabilities/default.json`) |
 | `.github/workflows/desktop.yml` | Builds the desktop installers for macOS, Windows and Linux |
+
+## License
+
+Copyright © 2026 Anderson Da Silva.
+
+Research Tree is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty; see the license for details.
+
+In short: anyone may use, study, change and share Research Tree, including for work and teaching. Whoever distributes a changed version must share its source code under the same license.
+
+**Your plans are yours.** The license covers the program, not what you make with it: plan files, shared pages, exported images and research stories belong to their authors, who can share or publish them under any terms.
+
+The desktop app is built with [Tauri](https://tauri.app) and its plugins (MIT or Apache 2.0), whose licenses allow this.

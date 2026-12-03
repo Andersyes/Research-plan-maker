@@ -3,6 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "description": "Plan and follow research as a tree of hypotheses.",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "tauri": "tauri",
     "desktop": "tauri dev",
