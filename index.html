@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Research Tree</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="2.4"/><circle cx="19" cy="6" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M7.4 12h3.1c2 0 2-6 4.2-6h1.9M10.5 12c2 0 2 6 4.2 6h1.9"/></g></svg>
+      <span>Research Tree</span>
+    </div>
+    <div class="docname">
+      <span id="docTitle"></span>
+      <span id="fileName" class="filename"></span>
+      <span id="dirty" class="dirty" title="Unsaved changes" hidden>● unsaved</span>
+    </div>
+    <nav class="actions">
+      <div class="group">
+        <button type="button" id="btnNew" title="New plan">New</button>
+        <button type="button" id="btnOpen" title="Open a plan (⌘O)">Open…</button>
+        <button type="button" id="btnSave" class="primary" title="Save (⌘S)">Save</button>
+        <button type="button" id="btnSaveAs" title="Save as (⇧⌘S)">Save as…</button>
+        <button type="button" id="btnExample" title="Open an example plan">Example</button>
+      </div>
+      <div class="group">
+        <button type="button" id="btnUndo" class="icon" title="Undo (⌘Z)" aria-label="Undo">↶</button>
+        <button type="button" id="btnRedo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+      </div>
+      <div class="group seg" role="tablist">
+        <button type="button" id="tabTree" role="tab" class="on">Tree</button>
+        <button type="button" id="tabStory" role="tab">Research story</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section id="treeView" class="view">
+      <div id="canvas" class="canvas">
+        <div id="world" class="world">
+          <svg id="edges" class="edges" aria-hidden="true"></svg>
+          <div id="levels"></div>
+          <div id="cards"></div>
+        </div>
+        <div class="canvas-tools">
+          <button type="button" id="zoomOut" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
+          <span id="zoomPct" class="zoom-pct">100%</span>
+          <button type="button" id="zoomIn" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoomFit" title="Fit the tree in view">Fit</button>
+          <label class="toggle" title="Show the empty outcome branches where a next hypothesis can go">
+            <input type="checkbox" id="showStubs" checked> Empty branches
+          </label>
+        </div>
+        <div class="legend" aria-label="Legend">
+          <span class="lg st-planned">Planned</span>
+          <span class="lg st-running">Running</span>
+          <span class="lg st-supported">Supported</span>
+          <span class="lg st-refuted">Refuted</span>
+          <span class="lg st-inconclusive">Inconclusive</span>
+          <span class="lg st-abandoned">Abandoned</span>
+        </div>
+        <div id="emptyHint" class="empty-hint" hidden>
+          <p><strong>Start with your research question</strong> (the RQ card), then add a first hypothesis.</p>
+          <p>New here? <button type="button" data-act="example">Open the example plan</button></p>
+        </div>
+      </div>
+      <aside id="panel" class="panel" aria-label="Details"></aside>
+    </section>
+
+    <section id="storyView" class="view" hidden>
+      <div class="story-scroll">
+        <div class="story-tools">
+          <span class="hint">Written from your tree: the path your results actually took.</span>
+          <span class="spacer"></span>
+          <button type="button" id="btnCopyMd">Copy Markdown</button>
+          <button type="button" id="btnDownloadMd">Download .md</button>
+          <button type="button" id="btnPrint">Print / PDF</button>
+        </div>
+        <article id="story" class="story"></article>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+  <script src="js/model.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/tree.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/example.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
