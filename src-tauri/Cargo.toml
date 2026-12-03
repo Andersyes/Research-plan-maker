@@ -1,6 +1,6 @@
 [package]
 name = "research-tree"
-version = "0.2.0"
+version = "0.3.0"
 description = "Plan and follow research as a tree of hypotheses"
 edition = "2021"
 

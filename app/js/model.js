@@ -387,7 +387,31 @@ window.RT = window.RT || {};
     return p;
   }
 
-  function serialize(plan) { return JSON.stringify(plan, null, 2) + '\n'; }
+  /* The file text: indented JSON, hypotheses in creation order, so two
+   * versions of a plan compare line by line (git, diff tools). */
+  function serialize(plan) {
+    const nodes = {};
+    Object.values(plan.nodes).sort((a, b) => a.seq - b.seq).forEach((n) => { nodes[n.id] = n; });
+    return JSON.stringify(Object.assign({}, plan, { nodes }), null, 2) + '\n';
+  }
+
+  /* A shared page carries the plan in <script type="application/json"
+   * id="research-tree-plan">, with "<" escaped so the page cannot be broken. */
+  const PAGE_RE = /<script[^>]*\bid=["']research-tree-plan["'][^>]*>([\s\S]*?)<\/script>/i;
+  function pagePayload(plan) { return serialize(plan).replace(/</g, '\\u003c'); }
+
+  /* Reads a plan from file text: a .research.json file or a shared page. */
+  function parseText(text) {
+    text = String(text || '').replace(/^﻿/, '');
+    if (/^\s*</.test(text)) {
+      const m = text.match(PAGE_RE);
+      if (!m) throw new Error('this page does not contain a Research Tree plan');
+      text = m[1];
+    }
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) { throw new Error('the file is damaged or is not a plan (it is not valid JSON)'); }
+    return normalize(raw);
+  }
 
   /* Small helpers shared by the views. */
   const util = {
@@ -410,6 +434,6 @@ window.RT = window.RT || {};
     parentsOf, edgesOut, reachable, canLink, addLink,
     setStatus, setOutcome, lock, amend, stats,
     addComment, openComments, takeSnapshot, compare,
-    normalize, serialize,
+    normalize, serialize, parseText, pagePayload,
   };
 })(window.RT);

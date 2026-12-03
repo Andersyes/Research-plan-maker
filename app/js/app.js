@@ -1,10 +1,23 @@
-/* Research Tree — the app: state, undo, autosave, files, views, shortcuts. */
+/* Research Tree — the app: state, undo, drafts, saving, views, shortcuts.
+ *
+ * Saving, in order of safety nets:
+ * 1. The file (.research.json) is the real copy. Save writes it safely
+ *    (files.js), and Autosave does so two seconds after each change when the
+ *    app can write back to the file (desktop app, Chrome, Edge).
+ * 2. Before overwriting, the app checks that nobody changed the file since
+ *    (a co-author, a sync folder). If so it asks, and Autosave pauses.
+ * 3. A draft of the open plan is kept on this computer after every change,
+ *    and restored on the next start if it was not saved.
+ * 4. Versions opened and saved are kept on this computer (History → Saved
+ *    versions), to recover from a bad save or a damaged file. */
 (function (RT) {
   'use strict';
 
   const M = RT.model;
-  const DRAFT_KEY = 'research-tree:draft:v1';
+  const LEGACY_DRAFT = 'research-tree:draft:v1';
+  const AUTOSAVE_KEY = 'research-tree:autosave';
   const HISTORY = 200;
+  const AUTOSAVE_DELAY = 2000, AUTO_BACKUP_EVERY = 10 * 60 * 1000;
 
   const S = {
     plan: null,
@@ -16,14 +29,16 @@
     reveal: null,                                       // node to scroll into view after the next render
     fitNext: false,
     seenOutside: null,                                  // outside change already reported
+    saving: false,
+    lastSavedAt: null,
+    autosavePaused: null,                               // why, when paused
+    needsPermission: false,                             // Chrome/Edge after a reload: Save asks again
   };
-  let typingTimer = null, renderQueued = false;
+  let typingTimer = null, renderQueued = false, autosaveTimer = null, lastAutoBackup = 0, draftWarned = false;
+  let autosaveOn = (() => { try { return localStorage.getItem(AUTOSAVE_KEY) !== 'off'; } catch (e) { return true; } })();
 
   const $ = (id) => document.getElementById(id);
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage off or full */ } },
-  };
+  const num = (v) => (typeof v === 'number' ? v : null);
 
   /* ---------- state & history ---------- */
   const snap = () => JSON.stringify(S.plan);
@@ -37,6 +52,7 @@
     if (S.past.length > HISTORY) S.past.shift();
     S.present = now; S.future = [];
     persistDraft();
+    scheduleAutosave();
     chrome();
   }
 
@@ -48,16 +64,31 @@
     else commit();
   }
 
+  /* The draft: kept in the app's storage on this computer after every change. */
   function persistDraft() {
-    store.set(DRAFT_KEY, JSON.stringify({
-      plan: S.present, name: S.file.name, lastModified: S.file.lastModified, saved: S.present === S.saved,
-    }));
+    const d = { plan: S.present, name: S.file.name, lastModified: num(S.file.lastModified), saved: S.present === S.saved, at: Date.now() };
+    RT.store.put('kv', 'draft', d).then((ok) => {
+      if (ok) { try { localStorage.removeItem(LEGACY_DRAFT); } catch (e) { /* ignore */ } return; }
+      try { localStorage.setItem(LEGACY_DRAFT, JSON.stringify(d)); }
+      catch (e) {
+        if (draftWarned) return;
+        draftWarned = true;
+        toast('This browser is not keeping a draft of your work (its storage is off or full). Save to a file often.', 9000);
+      }
+    });
+  }
+
+  async function readDraft() {
+    const d = await RT.store.get('kv', 'draft');
+    if (d && d.plan) return d;
+    try { return JSON.parse(localStorage.getItem(LEGACY_DRAFT) || 'null'); } catch (e) { return null; }
   }
 
   function restore() {
     S.plan = JSON.parse(S.present);
     if (S.sel && S.sel !== 'question' && !S.plan.nodes[S.sel]) S.sel = null;
     persistDraft();
+    scheduleAutosave();
     RT.panel.render();
     queueRender();
     chrome();
@@ -69,9 +100,11 @@
     opts = opts || {};
     S.plan = plan;
     S.file = Object.assign({ name: null, handle: null, lastModified: null }, file || {});
+    S.file.lastModified = num(S.file.lastModified);
     S.present = snap(); S.past = []; S.future = [];
     S.saved = opts.dirty ? '' : S.present;
     S.sel = null; S.fitNext = true; S.seenOutside = null;
+    S.autosavePaused = null; S.needsPermission = false; S.lastSavedAt = null;
     persistDraft();
     if (!opts.keepRemembered) RT.files.remember(S.file);
     RT.panel.render();
@@ -101,13 +134,27 @@
     setTimeout(run, 60); // animation frames pause in background tabs
   }
 
+  function saveState() {
+    const dirty = isDirty();
+    const time = (t) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    if (S.saving) return { text: 'Saving…', cls: 'saving' };
+    if (!dirty) return S.lastSavedAt ? { text: 'Saved ' + time(S.lastSavedAt), cls: 'ok' } : { text: '', cls: '' };
+    if (S.autosavePaused) return { text: '● Autosave paused', cls: 'warn', title: `Autosave paused: ${S.autosavePaused}. Press Save.` };
+    if (S.file.handle && autosaveOn && S.needsPermission) return { text: '● Unsaved: press Save', cls: 'warn', title: 'After a reload the browser asks once more before writing to the file.' };
+    if (S.file.handle && autosaveOn) return { text: '● Saving soon', cls: 'pending' };
+    return { text: '● Unsaved', cls: 'warn', title: S.file.handle ? 'Press Save' : 'Not saved to a file yet: press Save' };
+  }
+
   function chrome() {
     const title = S.plan.title.trim() || 'Untitled research plan';
-    const dirty = isDirty();
+    const st = saveState();
     $('docTitle').textContent = title;
     $('fileName').textContent = S.file.name || 'not saved to a file yet';
-    $('dirty').hidden = !dirty;
-    document.title = (dirty ? '• ' : '') + title + ' — Research Tree';
+    const el = $('saveState');
+    el.textContent = st.text; el.className = 'save-state ' + st.cls; el.title = st.title || '';
+    $('autosaveWrap').hidden = !RT.files.canWriteBack;
+    $('autosave').checked = autosaveOn;
+    document.title = (isDirty() ? '• ' : '') + title + ' — Research Tree';
     $('btnUndo').disabled = !S.past.length && !typingTimer;
     $('btnRedo').disabled = !S.future.length;
   }
@@ -122,9 +169,13 @@
       b.onclick = () => { t.hidden = true; action.run(); };
       t.appendChild(b);
     }
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'icon'; x.textContent = '✕'; x.setAttribute('aria-label', 'Dismiss');
+    x.onclick = () => { t.hidden = true; };
+    t.appendChild(x);
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, ms || (action ? 12000 : 3200));
+    if (ms !== 0) toastTimer = setTimeout(() => { t.hidden = true; }, ms || (action ? 15000 : 3200)); // 0: stays until dismissed
   }
 
   async function copy(text, msg) {
@@ -137,7 +188,7 @@
     }
   }
 
-  /* ---------- actions ---------- */
+  /* ---------- editing actions ---------- */
   function select(id, reveal) {
     S.sel = id;
     RT.panel.render();
@@ -173,9 +224,22 @@
     change();
   }
 
+  /* ---------- files ---------- */
+  const suggested = () => RT.files.slug(S.plan.title) + '.research.json';
+
+  function backup(text, reason) {
+    if (reason === 'autosaved') {
+      if (Date.now() - lastAutoBackup < AUTO_BACKUP_EVERY) return;
+      lastAutoBackup = Date.now();
+    }
+    RT.store.addBackup(S.file.name || suggested(), text, reason);
+  }
+
   async function discardOK() {
     commit();
-    return !isDirty() || RT.ui.confirm('You have unsaved changes. Discard them?', { title: 'Unsaved changes', okLabel: 'Discard', danger: true });
+    if (!isDirty()) return true;
+    if (S.file.handle && !S.autosavePaused && await save(false)) return true;
+    return RT.ui.confirm('This plan has changes that are not saved to a file. Discard them?', { title: 'Unsaved changes', okLabel: 'Discard', danger: true });
   }
 
   async function newPlan() {
@@ -191,65 +255,159 @@
     toast('Example plan opened. Save it under a new name to keep your changes.');
   }
 
-  async function open() {
+  /* `pending` gives {text, file, page} or null: from the Open dialog or a drop. */
+  async function openFrom(pending) {
     if (!(await discardOK())) return;
     let r;
-    try { r = await RT.files.openFile(); } catch (e) { toast('Could not open the file: ' + e.message, 5000); return; }
+    try { r = await pending(); } catch (e) { toast('Could not open the file: ' + e.message, 6000); return; }
     if (!r) return;
     let plan;
-    try { plan = M.normalize(JSON.parse(r.text)); }
-    catch (e) { toast(`Could not open ${r.file.name}: ${e instanceof SyntaxError ? 'it is not valid JSON' : e.message}.`, 6000); return; }
+    try { plan = M.parseText(r.text); }
+    catch (e) { toast(`Could not open ${r.file.name}: ${e.message}. Versions saved earlier on this computer are in History.`, 10000); return; }
     load(plan, r.file);
-    toast('Opened ' + r.file.name);
+    backup(M.serialize(plan), 'opened');
+    if (r.page) toast('Opened the plan from a shared page. Save makes it a plan file you can keep editing.', 7000);
+    else toast('Opened ' + r.file.name + (r.file.handle ? '' : '. Save will make a new file.'));
   }
+
+  const open = () => openFrom(() => RT.files.openFile());
 
   /* The file was changed by someone else (a co-author, a sync folder). */
   async function reloadFromDisk() {
-    if (isDirty() && !(await RT.ui.confirm('Reloading replaces your unsaved changes with the version on disk.', { title: 'Reload the file', okLabel: 'Reload', danger: true }))) return;
+    if (isDirty() && !(await RT.ui.confirm('Reloading replaces your changes with the version on disk. Your version stays in History → Saved versions.', { title: 'Reload the file', okLabel: 'Reload', danger: true }))) return;
     try {
-      const plan = M.normalize(JSON.parse(await RT.files.read(S.file)));
+      if (isDirty()) backup(M.serialize(S.plan), 'replaced');
+      const text = await RT.files.read(S.file);
+      const plan = M.parseText(text);
       const lm = await RT.files.lastModified(S.file, true);
       load(plan, Object.assign({}, S.file, { lastModified: lm }), { keepRemembered: true });
+      backup(M.serialize(plan), 'opened');
       toast('Reloaded ' + S.file.name);
     } catch (e) { toast('Could not reload: ' + e.message, 6000); }
   }
 
   async function checkOutside() {
-    if (!S.file.handle || S.file.lastModified == null) return;
+    if (!S.file.handle || S.saving) return;
     const lm = await RT.files.lastModified(S.file, false);
-    if (lm == null || lm <= S.file.lastModified || lm === S.seenOutside) return;
+    if (lm === 'missing') {
+      if (S.seenOutside === 'missing') return;
+      S.seenOutside = 'missing';
+      pauseAutosave('the file was moved or deleted');
+      toast(`${S.file.name} was moved or deleted. Your work is safe here; Save will ask where to put it.`, 0, { label: 'Save as…', run: () => save(true) });
+      return;
+    }
+    if (typeof lm !== 'number' || S.file.lastModified == null || lm <= S.file.lastModified || lm === S.seenOutside) return;
     S.seenOutside = lm;
-    toast(`${S.file.name} was changed outside Research Tree, maybe by a co-author.`, 0, { label: 'Reload it', run: reloadFromDisk });
+    pauseAutosave('the file was changed outside Research Tree');
+    toast(`${S.file.name} was changed outside Research Tree, maybe by a co-author.${isDirty() ? ' Autosave is paused so neither version is lost.' : ''}`, 0, { label: 'Reload theirs', run: reloadFromDisk });
   }
 
-  const suggested = () => RT.files.slug(S.plan.title) + '.research.json';
+  function pauseAutosave(why) { S.autosavePaused = why; clearTimeout(autosaveTimer); chrome(); }
+
+  function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    if (!autosaveOn || !S.file.handle || S.autosavePaused) return;
+    autosaveTimer = setTimeout(autosave, AUTOSAVE_DELAY);
+  }
+
+  async function autosave() {
+    if (!autosaveOn || !S.file.handle || S.autosavePaused || !isDirty()) return;
+    if (S.saving || typingTimer || document.querySelector('dialog[open]')) { scheduleAutosave(); return; }
+    if (!(await RT.files.permitted(S.file.handle, false))) { S.needsPermission = true; chrome(); return; }
+    await save(false, { auto: true });
+  }
+
   let warnedDownload = false;
 
-  async function save(as) {
+  /* Save (as = Save as…). Returns true once the plan is safely in a file. */
+  async function save(as, opts) {
+    const auto = !!(opts && opts.auto);
+    if (S.saving) return false;
     commit();
-    if (!as && S.file.handle && S.file.lastModified != null) {
-      const lm = await RT.files.lastModified(S.file, true);
-      if (lm != null && lm > S.file.lastModified) {
-        const replace = await RT.ui.confirm(`${S.file.name} was changed outside Research Tree since you opened it, maybe by a co-author. Saving now replaces their version. To keep both, cancel and use Save as… first, then open theirs.`, { title: 'The file changed on disk', okLabel: 'Replace their version', danger: true });
-        if (!replace) return;
-      }
-    }
-    S.plan.updatedAt = new Date().toISOString();
-    const text = M.serialize(S.plan);
-    let f;
-    try { f = as ? await RT.files.saveAs(text, S.file.name || suggested()) : await RT.files.save(text, S.file, suggested()); }
-    catch (e) { toast('Could not save: ' + e.message, 6000); return; }
-    if (!f) return;
-    S.file = f;
-    S.present = snap(); S.saved = S.present;
-    persistDraft();
-    RT.files.remember(f);
+    S.saving = true;
     chrome();
-    if (f.handle) toast('Saved to ' + f.name);
-    else if (!warnedDownload) { warnedDownload = true; toast(`Downloaded ${f.name}. This browser cannot write back to the same file, so each save is a new download. Chrome, Edge and the desktop app can.`, 7000); }
-    else toast('Downloaded ' + f.name);
+    try {
+      if (!as && S.file.handle) {
+        const lm = await RT.files.lastModified(S.file, !auto);
+        if (lm === 'missing') {
+          if (auto) { pauseAutosave('the file was moved or deleted'); return false; }
+          toast(`${S.file.name} was moved or deleted. Choose where to save the plan.`, 6000);
+          as = true;
+        } else if (typeof lm === 'number' && S.file.lastModified != null && lm > S.file.lastModified) {
+          if (auto) { S.seenOutside = lm; pauseAutosave('the file was changed outside Research Tree'); toast(`${S.file.name} was changed outside Research Tree, maybe by a co-author. Autosave is paused so their version is not overwritten.`, 0, { label: 'Reload theirs', run: reloadFromDisk }); return false; }
+          const replace = await RT.ui.confirm(`${S.file.name} was changed outside Research Tree since you opened it, maybe by a co-author. Saving now replaces their version. To keep both, cancel, use Save as… for yours, then open theirs.`, { title: 'The file changed on disk', okLabel: 'Replace their version', danger: true });
+          if (!replace) return false;
+        }
+      }
+      S.plan.updatedAt = new Date().toISOString();
+      const written = snap();
+      S.present = written;               // the date is not an undo step
+      const text = M.serialize(S.plan);
+      let f;
+      try { f = as ? await RT.files.saveAs(text, S.file.name || suggested()) : await RT.files.save(text, S.file, suggested()); }
+      catch (e) {
+        if (e && e.name === 'FileGone' && !auto) {
+          toast(`${S.file.name} was moved or deleted. Choose where to save the plan.`, 6000);
+          try { f = await RT.files.saveAs(text, S.file.name || suggested()); } catch (e2) { e = e2; f = undefined; }
+        }
+        if (f === undefined) {
+          if (auto) pauseAutosave(e.message);
+          toast(`Could not save: ${e.message}. Your work is still here and kept as a draft.`, 0, { label: 'Save as…', run: () => save(true) });
+          return false;
+        }
+      }
+      if (!f) return false;           // cancelled
+      S.file = f;
+      S.file.lastModified = num(f.lastModified);
+      S.saved = written;
+      S.lastSavedAt = Date.now();
+      S.autosavePaused = null; S.needsPermission = false; S.seenOutside = null;
+      persistDraft();
+      RT.files.remember(f);
+      backup(text, auto ? 'autosaved' : 'saved');
+      if (!auto) {
+        if (f.handle) toast('Saved to ' + f.name);
+        else if (!warnedDownload) { warnedDownload = true; toast(`Downloaded ${f.name}. This browser cannot write back to the same file, so each save is a new download. Chrome, Edge and the desktop app can.`, 8000); }
+        else toast('Downloaded ' + f.name);
+      }
+      if (isDirty()) scheduleAutosave(); // edits made while saving
+      return true;
+    } finally {
+      S.saving = false;
+      chrome();
+    }
   }
 
+  /* One web page anyone can open; Research Tree can open it back. */
+  async function sharePage() {
+    commit();
+    const name = RT.files.slug(S.plan.title) + '.html';
+    try {
+      if (await RT.files.download(name, RT.share.page(S.plan), 'text/html')) {
+        toast(`Saved ${name}. Send it to anyone: it opens in any web browser, and Research Tree can open it to edit or comment.`, 9000);
+      }
+    } catch (e) { toast('Could not make the page: ' + e.message, 6000); }
+  }
+
+  /* A version kept on this computer (History → Saved versions). */
+  async function openBackup(id, meta) {
+    if (!(await discardOK())) return;
+    const text = await RT.store.backupText(id);
+    let plan;
+    try { plan = M.parseText(text); } catch (e) { toast('That version could not be read.', 5000); return; }
+    load(plan, { name: null, handle: null, lastModified: null }, { dirty: true });
+    setView('tree');
+    toast(`Opened the version of ${meta.name} from ${RT.util.date(meta.at, true)} as an unsaved copy. Use Save as… to keep it.`, 9000);
+  }
+
+  async function downloadBackup(id, meta) {
+    const text = await RT.store.backupText(id);
+    if (!text) { toast('That version could not be read.'); return; }
+    const stamp = meta.at.slice(0, 16).replace(/[:T]/g, '-');
+    await RT.files.download(meta.name.replace(/(\.research)?\.json$/i, '') + '-' + stamp + '.research.json', text, 'application/json');
+  }
+
+  /* ---------- views ---------- */
   function setView(v) {
     S.view = v;
     for (const [view, tab] of [['tree', 'tabTree'], ['story', 'tabStory'], ['history', 'tabHistory']]) {
@@ -276,6 +434,7 @@
       getPlan: () => S.plan,
       getSelection: () => S.sel,
       change, select, addHypothesis, deleteNode, toggleCollapse, openExample, showInTree, toast, copy,
+      openBackup, downloadBackup, currentFileName: () => S.file.name,
     };
     RT.tree.init(handlers);
     RT.panel.init(handlers);
@@ -286,6 +445,7 @@
     $('btnOpen').onclick = open;
     $('btnSave').onclick = () => save(false);
     $('btnSaveAs').onclick = () => save(true);
+    $('btnShare').onclick = sharePage;
     $('btnExample').onclick = openExample;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
@@ -297,6 +457,12 @@
     $('btnPrint').onclick = () => { RT.story.render(); window.print(); };
     $('btnSvg').onclick = () => exportImage('svg');
     $('btnPng').onclick = () => exportImage('png');
+    $('autosave').onchange = (e) => {
+      autosaveOn = e.target.checked;
+      try { localStorage.setItem(AUTOSAVE_KEY, autosaveOn ? 'on' : 'off'); } catch (x) { /* this session only */ }
+      if (autosaveOn) { S.autosavePaused = null; scheduleAutosave(); } else clearTimeout(autosaveTimer);
+      chrome();
+    };
 
     const typing = (t) => t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT');
     document.addEventListener('keydown', (e) => {
@@ -308,25 +474,57 @@
       else if (mod && k === 'y' && !typing(e.target)) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape' && !typing(e.target)) select(null);
     });
+
+    // Drop a plan file or a shared page on the window to open it.
+    const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+    document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+    document.addEventListener('drop', (e) => {
+      document.body.classList.remove('dropping');
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      const pending = RT.files.fromDrop(e.dataTransfer);
+      openFrom(() => pending);
+    });
+
+    // Leaving: keep the draft current, and save if Autosave can.
+    const flush = () => { commit(); if (isDirty()) autosave(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else checkOutside(); });
+    window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', (e) => {
       commit();
-      if (isDirty()) { e.preventDefault(); e.returnValue = ''; }
+      if (isDirty() && !RT.files.desktop) { e.preventDefault(); e.returnValue = ''; }
     });
     window.addEventListener('resize', () => queueRender());
     window.addEventListener('focus', checkOutside);
 
-    if (RT.files.desktop) document.documentElement.classList.add('desktop');
+    if (RT.files.desktop) {
+      document.documentElement.classList.add('desktop');
+      // Closing the window: save first when possible, otherwise ask.
+      try {
+        const win = window.__TAURI__.window.getCurrentWindow();
+        win.onCloseRequested(async (e) => {
+          commit();
+          if (!isDirty()) return;
+          e.preventDefault();
+          if (S.file.handle && !S.autosavePaused && await save(false)) { await win.destroy(); return; }
+          if (await RT.ui.confirm('This plan has changes that are not saved to a file. Close anyway? They are kept as a draft and come back when you open Research Tree again.', { title: 'Unsaved changes', okLabel: 'Close', danger: true })) await win.destroy();
+        });
+      } catch (e) { /* older runtime: closing works without the check */ }
+    }
 
-    // Pick up where the last session left off (the draft lives in this browser only).
-    let draft = null;
-    try { draft = JSON.parse(store.get(DRAFT_KEY) || 'null'); } catch (e) { draft = null; }
+    // Pick up where the last session left off.
+    const draft = await readDraft();
     if (draft && draft.plan) {
       try {
         const remembered = await RT.files.recall();
         const file = { name: draft.name || null, handle: null, lastModified: draft.lastModified || null };
         if (remembered && remembered.name === draft.name) file.handle = remembered.handle;
         load(M.normalize(JSON.parse(draft.plan)), file, { dirty: !draft.saved, keepRemembered: true });
-        if (!draft.saved) toast('Restored your unsaved work from last time.');
+        if (!draft.saved) {
+          toast('Restored your unsaved work from last time.');
+          scheduleAutosave();
+        }
         return;
       } catch (e) { /* fall through to a new plan */ }
     }

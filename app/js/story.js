@@ -71,9 +71,12 @@
   const statusWord = (n) => (n.status === 'running' ? 'running' : n.status === 'done' ? 'done, outcome not recorded' : 'planned');
 
   /* ---------- HTML ---------- */
-  function html(plan) {
+  /* opts.static: plain labels instead of links into the tree (shared pages). */
+  function html(plan, opts) {
     const s = collect(plan), L = s.idx.label;
-    const lbl = (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${p}${L[n.id]}</a>`;
+    const lbl = opts && opts.static
+      ? (n, p) => `<span class="lbl">${p}${L[n.id]}</span>`
+      : (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${p}${L[n.id]}</a>`;
     const txt = (t) => esc(t).replace(/\n/g, '<br>');
     const out = [];
     out.push(`<h1>${esc(plan.title || 'Untitled research plan')}</h1>`);

@@ -36,7 +36,9 @@
       <button type="button" class="primary" data-act="snap">Take a snapshot</button></div>`);
     if (!plan.snapshots.length) {
       o.push('<p class="empty">No snapshots yet.</p>');
+      o.push(BACKUPS_SLOT);
       host.innerHTML = o.join('');
+      fillBackups();
       return;
     }
     o.push('<h2>Snapshots</h2><ul class="snaps">');
@@ -47,7 +49,39 @@
     }
     o.push('</ul>');
     if (snap) o.push(compareHTML(M.compare(plan, snap)));
+    o.push(BACKUPS_SLOT);
     host.innerHTML = o.join('');
+    fillBackups();
+  }
+
+  /* Saved versions: copies kept on this computer each time a file is opened
+   * or saved (store.js), to get back a version after a bad save. */
+  const BACKUPS_SLOT = '<section id="backups"></section>';
+  const REASON = { opened: 'opened', saved: 'saved', autosaved: 'autosaved', replaced: 'before reloading' };
+  let backups = [], showAll = false;
+
+  async function fillBackups() {
+    backups = await RT.store.listBackups();
+    const slot = host.querySelector('#backups');
+    if (!slot) return;
+    const name = h.currentFileName();
+    const mine = backups.filter((b) => b.name === name);
+    const list = showAll || !name ? backups : mine;
+    const o = ['<h2>Saved versions on this computer</h2>'];
+    o.push('<p class="meta">Each time a plan is opened or saved, a copy is kept here (the last 30 of each file), so a bad save or a damaged file can be undone. They stay on this computer and are not in the plan file.</p>');
+    if (!list.length) o.push(`<p class="empty">${backups.length ? 'No saved versions of this file yet.' : 'No saved versions yet.'}</p>`);
+    else {
+      o.push('<ul class="backups">');
+      for (const b of list.slice(0, 60)) {
+        o.push(`<li>${showAll || !name ? `<span class="bname">${esc(b.name)}</span>` : ''}<span>${esc(D(b.at, true))}</span>
+          <span class="hint">${REASON[b.reason] || esc(b.reason)} · ${Math.max(1, Math.round(b.size / 1024))} KB</span><span class="spacer"></span>
+          <button type="button" data-act="bk-open" data-id="${b.id}">Open as a copy</button>
+          <button type="button" data-act="bk-dl" data-id="${b.id}">Download</button></li>`);
+      }
+      o.push('</ul>');
+    }
+    if (name && backups.length > mine.length) o.push(`<p><button type="button" data-act="bk-all">${showAll ? 'Only this file' : 'All files (' + backups.length + ')'}</button></p>`);
+    slot.innerHTML = o.join('');
   }
 
   function compareHTML(c) {
@@ -147,6 +181,13 @@
         h.change(); render();
         break;
       }
+      case 'bk-open': case 'bk-dl': {
+        const b = backups.find((x) => String(x.id) === a.dataset.id);
+        if (!b) return;
+        if (a.dataset.act === 'bk-open') h.openBackup(b.id, b); else h.downloadBackup(b.id, b);
+        break;
+      }
+      case 'bk-all': showAll = !showAll; fillBackups(); break;
       case 'copy-md': {
         const snap = current(plan);
         if (snap) h.copy(markdown(M.compare(plan, snap)), 'Comparison copied as Markdown.');

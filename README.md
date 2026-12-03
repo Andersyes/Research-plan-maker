@@ -16,18 +16,43 @@ Open `app/index.html`. There is nothing to install, no server and no account, an
 
 Plans are saved as `.research.json` files wherever you choose: a project folder, a shared drive, a git repository.
 
-- **Chrome and Edge:** Save writes back to the file you opened. After a reload, the app still knows which file it was; the first Save asks the browser for permission again.
-- **Firefox and Safari:** Open reads a file you pick, and Save downloads a new copy each time.
+- **Chrome and Edge:** Save writes back to the file you opened, and **Autosave** (on by default) saves it two seconds after each change. After a reload the app still knows which file it was; the first Save asks the browser for permission again.
+- **Firefox and Safari:** Open reads a file you pick, and Save downloads a new copy each time (no Autosave).
 
-The current plan is also kept as a draft in the browser, so closing the tab does not lose work. The file is still the real copy.
-
-To try it, click **Example** in the toolbar, or open `examples/greenhouse.research.json`.
+To try it, click **Example** in the toolbar, or open `examples/greenhouse.research.json`. You can also drop a plan file on the window to open it.
 
 ### As a desktop app
 
-The same app in its own window ([Tauri](https://tauri.app)), with native open and save dialogs. Save writes back to the file on every system, the last file is remembered, and exports are saved where you choose.
+The same app in its own window, for **macOS** (Apple silicon and Intel), **Windows** and **Linux**, with native open and save dialogs, Autosave on every system, and a check when you close the window with unsaved changes.
 
-It needs [Rust](https://www.rust-lang.org/tools/install) and Node.js. Then, in this folder:
+**Download:** the installers are on the repository's [Releases](../../releases) page:
+
+| System | File |
+| --- | --- |
+| macOS, Apple silicon (M1 and later) | `Research.Tree_…_aarch64.dmg` |
+| macOS, Intel | `Research.Tree_…_x64.dmg` |
+| Windows | `Research.Tree_…_x64-setup.exe` or `.msi` |
+| Linux | `.AppImage` (any distribution), `.deb` (Debian, Ubuntu), `.rpm` (Fedora) |
+
+The apps are not signed with a paid developer certificate yet, so the first launch needs one extra step:
+
+- **macOS:** right-click the app, choose **Open**, then **Open** again. If macOS says the app is damaged, run `xattr -cr "/Applications/Research Tree.app"` in Terminal once.
+- **Windows:** in the blue SmartScreen window, click **More info**, then **Run anyway**.
+- **Linux (AppImage):** make it executable (`chmod +x Research.Tree_*.AppImage`), then run it.
+
+**Making a release:** the installers are built by GitHub Actions (`.github/workflows/desktop.yml`) on macOS, Windows and Linux machines. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then push a tag:
+
+```bash
+git tag v0.3.0
+```
+
+```bash
+git push origin v0.3.0
+```
+
+The workflow can also be run by hand from the Actions tab. It makes a draft release with every installer attached; check it, then publish it.
+
+**Building it yourself:** it needs [Rust](https://www.rust-lang.org/tools/install) and Node.js (on Linux, also the [WebKitGTK libraries](https://v2.tauri.app/start/prerequisites/#linux)). Then, in this folder:
 
 ```bash
 npm install
@@ -37,7 +62,21 @@ npm install
 npm run desktop
 ```
 
-`npm run desktop:build` makes an installable app (`.app`/`.dmg` on macOS, `.msi` on Windows, `.deb`/`.AppImage` on Linux) in `src-tauri/target/release/bundle/`.
+`npm run desktop:build` makes the installers for the system you are on in `src-tauri/target/release/bundle/`.
+
+## Saving and sharing
+
+**The file is the real copy.** A plan is one `.research.json` file: plain text, readable, small, and fine in git, Dropbox, OneDrive, Google Drive or an email attachment. File names made from the title use only letters, digits and dashes, so they work on every system.
+
+**Saving is safe.** The new version is written next to the old one, read back and checked, and only then replaces it. A save that fails (a full disk, a lost network drive) leaves the old file whole, and says so. If the file was moved or deleted, Save asks where to put it.
+
+**Nothing is lost between saves.** After every change, a draft of the plan is kept on this computer, and it comes back the next time you open Research Tree if it was not saved.
+
+**Saved versions.** Each time a plan is opened or saved, a copy is kept on this computer (the last 30 of each file, every 10 minutes at most while Autosave runs). **History → Saved versions on this computer** lists them: open one as a copy, or download it. This is how you get back a version after a bad save, a co-author's overwrite or a damaged file.
+
+**Co-authors.** Before saving, the app checks that nobody changed the file since you opened it. If someone did, it asks before replacing their version, and Autosave pauses until you decide. When you come back to the window, it tells you if the file changed and offers to reload it (your version is kept in Saved versions).
+
+**Share page.** Makes one `.html` file of the plan: the tree and the research story, readable in any web browser on any device, with nothing to install. Send it to a supervisor, a committee or a co-author. The page also carries the whole plan, so Research Tree opens it (Open…, or drop it on the window) to edit or comment; saving then makes a new `.research.json` file.
 
 ## Using it
 
@@ -57,7 +96,9 @@ npm run desktop
 | Hide a branch | The **−** button on a card |
 | Move around | Drag the background; scroll to pan; ⌘/Ctrl + scroll (or pinch) to zoom; **Fit** |
 | Undo, redo | ⌘Z, ⇧⌘Z (outside text fields) |
-| Open, save, save as | ⌘O, ⌘S, ⇧⌘S |
+| Open, save, save as | ⌘O, ⌘S, ⇧⌘S, or drop a file on the window |
+| Share with someone who does not use Research Tree | **Share page**: one `.html` file that opens in any browser |
+| Get back an earlier version | **History** → **Saved versions on this computer** |
 
 ### Numbering
 
@@ -86,7 +127,7 @@ The confidence is how likely you think the hypothesis is before testing it. It i
 
 Comments are stored in the plan file, so they travel with it: share the file (by email, a shared drive, git), and each person comments under their own name. Mark a comment **Resolve** once it is dealt with. The plan panel lists the open comments on all hypotheses.
 
-If the file is changed outside the app while you have it open, for example by a co-author in a shared folder, the app says so when you come back to it and offers to reload it. If you save over a newer version, it asks first.
+To share with someone who does not use Research Tree, use **Share page** (see [Saving and sharing](#saving-and-sharing)). If the file is changed outside the app while you have it open, for example by a co-author in a shared folder, the app says so and offers to reload it; it never overwrites their version without asking.
 
 ### Snapshots and History
 
@@ -98,7 +139,7 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 ## File format
 
-A plan is one JSON file (`"format": "research-tree"`, `"version": 2`). Files from version 1 open without changes.
+A plan is one JSON file (`"format": "research-tree"`, `"version": 2`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Files from version 1 open without changes. A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
 
 ```jsonc
 {
@@ -156,8 +197,11 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/js/story.js` | Research story, as HTML and Markdown |
 | `app/js/history.js` | Snapshots and the comparison with now |
 | `app/js/export.js` | The tree as SVG and PNG |
-| `app/js/files.js` | Open, save, remember the file, notice outside changes: desktop, Chrome/Edge, other browsers |
+| `app/js/files.js` | Open, safe save, remember the file, notice outside changes: desktop, Chrome/Edge, other browsers |
+| `app/js/store.js` | What is kept on this computer: the draft, the open file, saved versions (IndexedDB) |
+| `app/js/share.js` | The shared page: one `.html` file with the tree, the story and the plan |
 | `app/js/ui.js` | Dialogs and the commenter's name |
 | `app/js/example.js` | The example plan |
-| `app/js/app.js` | State, undo, draft autosave, shortcuts |
+| `app/js/app.js` | State, undo, drafts, saving and Autosave, opening files and drops, shortcuts |
 | `src-tauri/` | The desktop app: window, dialogs and file access (`tauri.conf.json`, `capabilities/default.json`) |
+| `.github/workflows/desktop.yml` | Builds the desktop installers for macOS, Windows and Linux |

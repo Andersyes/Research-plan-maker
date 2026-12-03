@@ -15,7 +15,7 @@
     <div class="docname">
       <span id="docTitle"></span>
       <span id="fileName" class="filename"></span>
-      <span id="dirty" class="dirty" title="Unsaved changes" hidden>● unsaved</span>
+      <span id="saveState" class="save-state" role="status"></span>
     </div>
     <nav class="actions">
       <div class="group">
@@ -23,6 +23,10 @@
         <button type="button" id="btnOpen" title="Open a plan (⌘O)">Open…</button>
         <button type="button" id="btnSave" class="primary" title="Save (⌘S)">Save</button>
         <button type="button" id="btnSaveAs" title="Save as (⇧⌘S)">Save as…</button>
+        <label id="autosaveWrap" class="toggle" title="Save to the file two seconds after each change" hidden><input type="checkbox" id="autosave" checked> Autosave</label>
+      </div>
+      <div class="group">
+        <button type="button" id="btnShare" title="Make one web page of the plan that anyone can open in a browser; Research Tree opens it back">Share page</button>
         <button type="button" id="btnExample" title="Open an example plan">Example</button>
       </div>
       <div class="group">
@@ -94,16 +98,18 @@
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  <input type="file" id="fileInput" accept=".json,.html,.htm,application/json,text/html" hidden>
 
   <script src="js/model.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/store.js"></script>
   <script src="js/files.js"></script>
   <script src="js/tree.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/story.js"></script>
   <script src="js/history.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/share.js"></script>
   <script src="js/example.js"></script>
   <script src="js/app.js"></script>
 </body>
