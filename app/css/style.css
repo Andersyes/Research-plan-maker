@@ -120,13 +120,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .e-off.edge-dot, .e-off.edge-ico { opacity: .45; stroke-dasharray: none; }
 
 .level {
-  position: absolute; top: 14px; width: 250px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  position: absolute; width: 250px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
   color: var(--ink-3); font-weight: 600; display: flex; gap: 6px; align-items: center;
 }
 .level .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .level .bar i { display: block; height: 100%; background: var(--ink-3); }
 .level.complete { color: var(--supported); }
 .level.complete .bar i { background: var(--supported); }
+.levels-v .level { width: 116px; flex-direction: column; align-items: stretch; gap: 5px; }
+.levels-v .level .bar { flex: none; }
 
 .card {
   --st: var(--planned); --st-bg: var(--planned-bg);

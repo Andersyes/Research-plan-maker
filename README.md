@@ -87,6 +87,7 @@ npm run desktop
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
 | Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
 | Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
+| Turn the tree | The direction menu next to the font: left to right (the default), top to bottom, right to left or bottom to top. Saved with the plan and used in exports |
 | Make the side panel's text larger or smaller | **A−** / **A+** at the top of the panel (click the percentage for 100 %) |
 | Make the side panel wider | Drag its left edge (double-click: back to the default width) |
 | Say how likely you think it is | **Confidence before testing**: a slider from 0 to 100 % |
@@ -123,7 +124,7 @@ A plan can hold several research questions studied at the same time, such as the
 
 ### Colours
 
-Grey: planned. Blue: running. Green: supported. Red: refuted. Amber: inconclusive. Struck-through grey: abandoned. Cards on a branch that the results did not take are faded. The label above each column shows how many hypotheses at that level have a result.
+Grey: planned. Blue: running. Green: supported. Red: refuted. Amber: inconclusive. Struck-through grey: abandoned. Cards on a branch that the results did not take are faded. The label for each level (above its column, or beside its row when the tree grows up or down) shows how many hypotheses at that level have a result.
 
 ### Several parents
 
@@ -147,7 +148,7 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 **PPTX** gives one 16:9 PowerPoint slide drawn with editable shapes: each card is a box with its text, joined to its parent by a connector, so you can move cards, edit text or restyle them in PowerPoint, Keynote or Google Slides. The tree is scaled to fit the slide; a large tree gets small, so for a long thesis plan you may want to hide branches (**−**) before exporting.
 
-**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. All three use the light colours and the tree's font, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
+**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. All three use the light colours, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
 
 ## File format
 
@@ -161,6 +162,7 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, wi
   "questions": [ { "id": "q1", "text": "…" }, { "id": "q-k3x0", "text": "…" } ],  // studied in parallel
   "context": "…",
   "font": "serif",          // the tree's font: serif, sans, rounded or mono
+  "direction": "lr",        // which way the tree grows: lr, tb, rl or bt
   "createdAt": "…", "updatedAt": "…",
   "seq": 6,                 // creation counter, used for ordering
   "comments": [ { "id": "…", "author": "…", "at": "…", "text": "…", "resolved": false } ],  // on the whole plan

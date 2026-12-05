@@ -23,6 +23,10 @@ window.RT = window.RT || {};
     mono: { label: 'Monospace', css: 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace', office: 'Consolas' },
   };
   const fontOf = (plan) => FONT_STACK[plan && plan.font] || FONT_STACK.serif;
+  /* Which way the tree grows, from the research question to its follow-ups. */
+  const DIRECTIONS = ['lr', 'tb', 'rl', 'bt'];
+  const DIRECTION_LABEL = { lr: '→ Left to right', tb: '↓ Top to bottom', rl: '← Right to left', bt: '↑ Bottom to top' };
+  const directionOf = (plan) => (plan && DIRECTIONS.includes(plan.direction) ? plan.direction : 'lr');
   const OUTCOMES = ['supported', 'refuted', 'inconclusive'];
   const SLOT = { supported: 1, refuted: 2, inconclusive: 3 };
   const OUTCOME_LABEL = { supported: 'Supported', refuted: 'Refuted', inconclusive: 'Inconclusive' };
@@ -43,7 +47,7 @@ window.RT = window.RT || {};
     const t = now();
     return {
       format: FORMAT, version: VERSION,
-      title: 'Untitled research plan', questions: [{ id: 'q1', text: '' }], context: '', font: 'serif',
+      title: 'Untitled research plan', questions: [{ id: 'q1', text: '' }], context: '', font: 'serif', direction: 'lr',
       createdAt: t, updatedAt: t, seq: 0,
       comments: [], snapshots: [], nodes: {},
     };
@@ -463,6 +467,7 @@ window.RT = window.RT || {};
     for (const k of ['title', 'context', 'createdAt', 'updatedAt']) if (typeof raw[k] === 'string') p[k] = raw[k];
     p.questions = normQuestions(raw);
     p.font = FONTS.includes(raw.font) ? raw.font : 'serif';
+    p.direction = DIRECTIONS.includes(raw.direction) ? raw.direction : 'lr';
     const { nodes, maxSeq } = normNodes(raw.nodes, p.createdAt, p.questions);
     p.nodes = nodes;
     p.seq = Math.max(maxSeq, Number(raw.seq) || 0);
@@ -523,7 +528,7 @@ window.RT = window.RT || {};
 
   RT.util = util;
   RT.model = {
-    FORMAT, VERSION, FONTS, FONT_STACK, fontOf, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
+    FORMAT, VERSION, FONTS, FONT_STACK, fontOf, DIRECTIONS, DIRECTION_LABEL, directionOf, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
     question, rqOf, addQuestion, removeQuestion, rqLabel,
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink,

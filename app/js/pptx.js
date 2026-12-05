@@ -126,27 +126,37 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
 <p:txBody><a:bodyPr wrap="${o.wrap === false ? 'none' : 'square'}" lIns="${E(ins[0])}" tIns="${E(ins[1])}" rIns="${E(ins[2])}" bIns="${E(ins[3])}" anchor="${o.anchor || 't'}" rtlCol="0"><a:${o.fit || 'noAutofit'}/></a:bodyPr><a:lstStyle/>${o.paras || '<a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p>'}</p:txBody></p:sp>`;
   }
 
-  function connector(id, from, to, x1, y1, x2, y2, st) {
-    const flipH = x2 < x1, flipV = y2 < y1;
+  /* A curved connector from one card's connection site to another's (sites
+   * of a rounded rectangle: 0 top, 1 left, 2 bottom, 3 right). The preset
+   * curve leaves and arrives sideways; for a vertical flow it is turned a
+   * quarter, its box then measured the other way round. Points in EMU. */
+  function connector(id, from, to, x1, y1, x2, y2, st, vert, sites) {
     const dash = st.dash ? `<a:prstDash val="${st.dash.startsWith('6') ? 'dash' : 'sysDash'}"/>` : '';
-    return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Connector ${id}"/><p:cNvCxnSpPr>${from ? `<a:stCxn id="${from}" idx="3"/>` : ''}${to ? `<a:endCxn id="${to}" idx="1"/>` : ''}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>
-<p:spPr><a:xfrm${flipH ? ' flipH="1"' : ''}${flipV ? ' flipV="1"' : ''}><a:off x="${E(Math.min(x1, x2))}" y="${E(Math.min(y1, y2))}"/><a:ext cx="${E(Math.abs(x2 - x1))}" cy="${E(Math.abs(y2 - y1))}"/></a:xfrm><a:prstGeom prst="curvedConnector3"><a:avLst/></a:prstGeom><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:cxnSp>`;
+    const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    // turned a quarter clockwise, the curve's start (its top left) lands top
+    // right and heads down: mirror it to match where this edge goes
+    const flipH = vert ? y2 < y1 : x2 < x1, flipV = vert ? x2 > x1 : y2 < y1;
+    const w = vert ? dy : dx, h = vert ? dx : dy;
+    const xf = `<a:xfrm${vert ? ' rot="5400000"' : ''}${flipH ? ' flipH="1"' : ''}${flipV ? ' flipV="1"' : ''}><a:off x="${E(cx - w / 2)}" y="${E(cy - h / 2)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>`;
+    return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Connector ${id}"/><p:cNvCxnSpPr>${from ? `<a:stCxn id="${from}" idx="${sites[0]}"/>` : ''}${to ? `<a:endCxn id="${to}" idx="${sites[1]}"/>` : ''}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>
+<p:spPr>${xf}<a:prstGeom prst="curvedConnector3"><a:avLst/></a:prstGeom><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:cxnSp>`;
   }
 
-  /* A link that loops round on the right (its child is not in a later column),
-   * drawn as a freeform curve like in the app. Points in EMU. */
-  function loop(id, x1, y1, xe, y2, st) {
-    const out = Math.max(x1, xe) + 44 * st.s;
-    const x0 = Math.min(x1, xe), y0 = Math.min(y1, y2), w = Math.max(1, out - x0), h = Math.max(1, Math.abs(y2 - y1));
-    const P = (x, y) => `<a:pt x="${E(x - x0)}" y="${E(y - y0)}"/>`;
+  /* A link drawn as a freeform curve, like in the app (one that loops round
+   * because its child is not in a later level). segs: [['M', p], ['C', p, p, p],
+   * ['L', p]] with points in EMU. */
+  function freeform(id, segs, st) {
+    const all = segs.flatMap(([, ...ps]) => ps);
+    const x0 = Math.min(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1]));
+    const w = Math.max(1, Math.max(...all.map((p) => p[0])) - x0), h = Math.max(1, Math.max(...all.map((p) => p[1])) - y0);
+    const P = (p) => `<a:pt x="${E(p[0] - x0)}" y="${E(p[1] - y0)}"/>`;
+    const tag = { M: 'moveTo', C: 'cubicBezTo', L: 'lnTo' };
+    const path = segs.map(([c, ...ps]) => `<a:${tag[c]}>${ps.map(P).join('')}</a:${tag[c]}>`).join('');
     const dash = st.dash ? '<a:prstDash val="dash"/>' : '';
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Link ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(x0)}" y="${E(y0)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>
-<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${E(w)}" h="${E(h)}" fill="none"><a:moveTo>${P(x1, y1)}</a:moveTo><a:cubicBezTo>${P(out, y1)}${P(out, y2)}${P(xe + 22 * st.s, y2)}</a:cubicBezTo><a:lnTo>${P(xe, y2)}</a:lnTo></a:path></a:pathLst></a:custGeom>
+<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${E(w)}" h="${E(h)}" fill="none">${path}</a:path></a:pathLst></a:custGeom>
 <a:noFill/><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:sp>`;
   }
-
-  const edgeState = (parent, branch) =>
-    parent.status === 'abandoned' ? 'off' : !parent.outcome ? 'pending' : parent.outcome === branch ? 'on' : 'off';
 
   function slide(plan) {
     const X = RT.exporter, PAL = X.PAL;
@@ -172,8 +182,8 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     }
 
     // level labels
-    for (const l of RT.tree.levelList(plan, idx, items)) {
-      out.push(shape(nid++, 'Level', X0(l.x), Y0(16), px(RT.tree.CARD_W + 40), px(18), { textBox: true, wrap: false,
+    for (const l of RT.tree.levelList(plan, idx, items, size)) {
+      out.push(shape(nid++, 'Level', X0(l.x), Y0(l.y + 2), px(l.w + 40), px(18), { textBox: true, wrap: false,
         paras: para(run(l.text.toUpperCase(), { size: Math.max(6, pt(10.5)), bold: true, color: l.done ? PAL.supported : PAL.ink3, spc: 60 }), {}) }));
     }
 
@@ -183,31 +193,18 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
 
     // edges: each child to its main parent, then the extra parents (dashed)
     const W = RT.tree.CARD_W;
-    const byKey = new Map(items.map((it) => [it.key, it]));
+    const vert = RT.tree.vertical(size.dir);
+    const sites = { lr: [3, 1], rl: [1, 3], tb: [2, 0], bt: [0, 2] }[size.dir];
     const dots = [];
-    const edge = (p, it, cls, branch, dy) => {
-      const st = X.edgeStyle(cls);
-      const x1 = p.x + W, y1 = p.y + p.h / 2, x2 = it.x, y2 = it.y + (dy == null ? it.h / 2 : dy);
-      if (x2 < x1) { // the child is not in a later column: loop round and enter from the right
-        out.push(loop(nid++, X0(x1), Y0(y1), X0(x2 + W), Y0(y2), Object.assign({ s }, st)));
-        if (branch) dots.push({ x: x2 + W + 14, y: y2, icon: M.ICON[branch], st });
-        return;
+    const at = (p) => [X0(p[0]), Y0(p[1])];
+    for (const e of RT.tree.edgeList(plan, items, size)) {
+      const st = X.edgeStyle(e.cls);
+      if (e.loop) out.push(freeform(nid++, e.segs.map(([c, ...ps]) => [c, ...ps.map(at)]), st));
+      else {
+        const a = at(e.segs[0][1]), lastSeg = e.segs[e.segs.length - 1], b = at(lastSeg[lastSeg.length - 1]);
+        out.push(connector(nid++, ids.get(e.from), e.to ? ids.get(e.to) : 0, a[0], a[1], b[0], b[1], st, vert, sites));
       }
-      out.push(connector(nid++, ids.get(p), dy == null ? ids.get(it) : 0, X0(x1), Y0(y1), X0(x2), Y0(y2), st));
-      if (branch) dots.push({ x: x2 - 14, y: y2, icon: M.ICON[branch], st });
-    };
-    for (const it of items) {
-      const p = it.parent;
-      if (!p || p.kind === 'top') continue;
-      if (p.kind === 'question') { edge(p, it, 'e-root', null); continue; }
-      edge(p, it, `e-${it.node.branch} e-${edgeState(p.node, it.node.branch)}`, it.node.branch);
-    }
-    for (const it of items) {
-      if (it.kind !== 'node') continue;
-      it.node.links.forEach((l, i) => {
-        const p = byKey.get(l.from);
-        if (p) edge(p, it, `e-link e-${l.branch} e-${edgeState(p.node, l.branch)}`, l.branch, Math.min(it.h - 12, it.h / 2 + 20 * (i + 1)));
-      });
+      if (e.dot) dots.push({ x: e.dot.x, y: e.dot.y, icon: e.dot.icon, st });
     }
     for (const d of dots) {
       const r = 8;

@@ -90,7 +90,7 @@
     for (const it of built.items) it.children = it.children.filter((c) => c.kind !== 'stub');
     root.children = root.children.filter((c) => c.kind !== 'stub');
     for (const it of items) { it.c = content(it, plan, idx); it.h = it.c.h; }
-    const size = RT.tree.place(root, items, titleH + RT.tree.TOP);
+    const size = RT.tree.place(root, items, M.directionOf(plan), titleH);
     return { idx, items, size };
   }
 
@@ -111,12 +111,16 @@
       o.push(`<text x="40" y="60" font-size="14" font-style="italic" fill="${PAL.ink2}">${esc(q)}</text>`);
     }
     // level labels
-    for (const l of RT.tree.levelList(plan, idx, items)) {
-      const y = TITLE + 24;
+    const rows = RT.tree.vertical(size.dir);
+    for (const l of RT.tree.levelList(plan, idx, items, size)) {
+      const y = l.y + 10;
       const color = l.done ? PAL.supported : PAL.ink3;
       o.push(`<text x="${l.x}" y="${y}" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="${color}">${esc(l.text.toUpperCase())}</text>`);
-      if (l.pct != null) {
-        const bx = l.x + width(l.text.toUpperCase(), `700 10.5px ${FONT}`) + 8 + 6, bw = RT.tree.CARD_W - (bx - l.x);
+      if (l.pct != null && rows) {        // a row's label: the bar underneath
+        o.push(`<rect x="${l.x}" y="${y + 6}" width="${l.w}" height="3" rx="1.5" fill="${PAL.line}"/>`);
+        o.push(`<rect x="${l.x}" y="${y + 6}" width="${(l.w * l.pct) / 100}" height="3" rx="1.5" fill="${color}"/>`);
+      } else if (l.pct != null) {         // a column's: the bar after the text
+        const bx = l.x + width(l.text.toUpperCase(), `700 10.5px ${FONT}`) + 8 + 6, bw = l.w - (bx - l.x);
         if (bw > 20) {
           o.push(`<rect x="${bx}" y="${y - 5}" width="${bw}" height="3" rx="1.5" fill="${PAL.line}"/>`);
           o.push(`<rect x="${bx}" y="${y - 5}" width="${(bw * l.pct) / 100}" height="3" rx="1.5" fill="${color}"/>`);
@@ -124,7 +128,7 @@
       }
     }
     // edges
-    for (const e of RT.tree.edgeList(plan, items)) {
+    for (const e of RT.tree.edgeList(plan, items, size)) {
       const s = edgeStyle(e.cls);
       o.push(`<path d="${e.d}" fill="none" stroke="${s.color}" stroke-width="${s.sw}" opacity="${s.op}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`);
       if (e.dot) {

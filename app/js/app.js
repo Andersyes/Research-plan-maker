@@ -501,7 +501,7 @@
     });
 
     // Leaving: keep the draft current, and save if Autosave can.
-    const flush = () => { commit(); if (isDirty()) autosave(); };
+    const flush = () => { if (!S.plan) return; commit(); if (isDirty()) autosave(); }; // (no plan yet while starting up)
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else checkOutside(); });
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', (e) => {

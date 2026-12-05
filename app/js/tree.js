@@ -1,9 +1,14 @@
-/* Research Tree — the tree view: cards laid out left to right, one column per
- * level, edges coloured by outcome, pan and zoom. */
+/* Research Tree — the tree view: cards laid out one band per level (columns
+ * left to right by default, or rows, or mirrored), edges coloured by outcome,
+ * pan and zoom. */
 (function (RT) {
   'use strict';
 
   const CARD_W = 250, GAP_X = 64, GAP_Y = 14, GAP_Q = 44, PAD = 40, TOP = 52;
+  /* Rows (top to bottom, bottom to top): the gaps between rows and between
+   * cards side by side, the label gutter on the left and the top margin. */
+  const GAP_ROW = 60, GAP_SIDE = 22, GAP_Q_SIDE = 64, GUTTER = 136, TOP_V = 24;
+  const LOOP = 48; // room past the last level for links that loop round
   const BRANCH_TEXT = { supported: 'If supported', refuted: 'If refuted', inconclusive: 'If inconclusive' };
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -22,6 +27,9 @@
     el.font = document.getElementById('treeFont');
     el.font.innerHTML = RT.model.FONTS.map((f) => `<option value="${f}">${RT.model.FONT_STACK[f].label}</option>`).join('');
     el.font.onchange = () => { h.getPlan().font = el.font.value; h.change(); };
+    el.dir = document.getElementById('treeDir');
+    el.dir.innerHTML = RT.model.DIRECTIONS.map((d) => `<option value="${d}">${RT.model.DIRECTION_LABEL[d]}</option>`).join('');
+    el.dir.onchange = () => { h.getPlan().direction = el.dir.value; h.change(); };
     bindPanZoom();
     el.canvas.addEventListener('click', onClick);
     el.canvas.addEventListener('keydown', (e) => {
@@ -43,7 +51,7 @@
   function build(plan, idx, opts) {
     const stubs = opts && 'stubs' in opts ? opts.stubs : state.showStubs;
     const items = [];
-    const top = { key: 'top', kind: 'top', depth: -1, children: [], parent: null, gap: GAP_Q, h: 0 };
+    const top = { key: 'top', kind: 'top', depth: -1, children: [], parent: null, h: 0 };
     const count = (id) => idx.children(id).reduce((s, k) => s + 1 + count(k.id), 0);
     const make = (n, parent) => {
       const it = { key: n.id, kind: 'node', node: n, depth: idx.depth[n.id], children: [], parent };
@@ -129,18 +137,70 @@
     return d;
   }
 
-  /* ---------- layout: each parent centred on its children ---------- */
-  function shift(it, dy) { it.y += dy; it.children.forEach((c) => shift(c, dy)); }
+  /* ---------- layout ----------
+   * Worked out along the flow: u runs from the question to its follow-ups
+   * (one band per level), v runs across it (siblings side by side, each
+   * parent centred on its children). Then mapped to x, y for the direction. */
+  const vertical = (dir) => dir === 'tb' || dir === 'bt';
 
-  function layout(it, top) {
-    if (!it.children.length) { it.y = top; return it.h; }
-    let y = top;
-    it.children.forEach((c, i) => { y += layout(c, y) + (i < it.children.length - 1 ? (it.gap || GAP_Y) : 0); });
-    const total = y - top;
+  function shift(it, dv) { it.v += dv; it.children.forEach((c) => shift(c, dv)); }
+
+  function across(it, start) {
+    if (!it.children.length) { it.v = start; return it.cs; }
+    let v = start;
+    it.children.forEach((c, i) => { v += across(c, v) + (i < it.children.length - 1 ? (it.gap != null ? it.gap : it.gapAll) : 0); });
+    const total = v - start;
     const first = it.children[0], last = it.children[it.children.length - 1];
-    it.y = (first.y + first.h / 2 + last.y + last.h / 2) / 2 - it.h / 2;
-    if (it.y < top) { const d = top - it.y; it.children.forEach((c) => shift(c, d)); it.y = top; return Math.max(total + d, it.h); }
-    return Math.max(total, it.y + it.h - top);
+    it.v = (first.v + first.cs / 2 + last.v + last.cs / 2) / 2 - it.cs / 2;
+    if (it.v < start) { const d = start - it.v; it.children.forEach((c) => shift(c, d)); it.v = start; return Math.max(total + d, it.cs); }
+    return Math.max(total, it.v + it.cs - start);
+  }
+
+  /* Positions every item; `extra` is room kept above the tree (an export's
+   * title). Returns the size and the map from flow to page coordinates:
+   * {w, h, dir, bands: [{depth, x, y, w, h}], pt(u, v) → [x, y]}. */
+  function place(root, items, dir, extra) {
+    dir = dir || 'lr'; extra = extra || 0;
+    const vert = vertical(dir), rev = dir === 'rl' || dir === 'bt';
+    const gap = vert ? GAP_SIDE : GAP_Y;
+    for (const it of items) {
+      it.us = vert ? it.h : CARD_W;   // size along the flow
+      it.cs = vert ? CARD_W : it.h;   // size across it
+      it.gapAll = gap;
+    }
+    root.cs = 0; root.gapAll = gap; root.gap = vert ? GAP_Q_SIDE : GAP_Q;
+    across(root, 0);
+    // bands: each level as deep as its deepest card
+    const depthSize = [];
+    for (const it of items) if (it.depth >= 0) depthSize[it.depth] = Math.max(depthSize[it.depth] || 0, it.us);
+    const U = [];
+    let u = 0;
+    for (let d = 0; d < depthSize.length; d++) { U[d] = u; u += (depthSize[d] || 0) + (vert ? GAP_ROW : GAP_X); }
+    const uEnd = Math.max(0, u - (vert ? GAP_ROW : GAP_X)) + LOOP;
+    let vEnd = 0;
+    for (const it of items) {
+      if (it.depth < 0) continue;
+      it.u = U[it.depth];
+      vEnd = Math.max(vEnd, it.v + it.cs);
+    }
+    const ox = vert ? PAD + GUTTER : PAD, oy = extra + (vert ? TOP_V : TOP);
+    const pt = (pu, pv) => {
+      const a = rev ? uEnd - pu : pu;
+      return vert ? [ox + pv, oy + a] : [ox + a, oy + pv];
+    };
+    const box = (pu, pv, us, cs) => {   // a box in flow coordinates → {x, y, w, h}
+      const a = rev ? uEnd - pu - us : pu;
+      return vert ? { x: ox + pv, y: oy + a, w: cs, h: us } : { x: ox + a, y: oy + pv, w: us, h: cs };
+    };
+    for (const it of items) {
+      if (it.depth < 0) continue;
+      const b = box(it.u, it.v, it.us, it.cs);
+      it.x = b.x; it.y = b.y;
+    }
+    const bands = depthSize.map((sz, d) => Object.assign({ depth: d }, box(U[d], 0, sz || 0, vEnd)));
+    const w = vert ? ox + vEnd + PAD : ox + uEnd + PAD;
+    const h = vert ? oy + uEnd + PAD : oy + vEnd + PAD;
+    return { w, h, dir, bands, pt };
   }
 
   function render() {
@@ -149,6 +209,9 @@
     const font = RT.model.fontOf(plan);
     el.world.style.setProperty('--tree-font', font.css);
     el.font.value = plan.font in RT.model.FONT_STACK ? plan.font : 'serif';
+    const dir = RT.model.directionOf(plan);
+    el.dir.value = dir;
+    el.canvas.dataset.dir = dir;
     const { root, items } = build(plan, idx);
     const memo = {};
     el.cards.textContent = '';
@@ -156,24 +219,15 @@
     for (const it of items) { it.el = makeEl(it, plan, idx, sel, memo); frag.appendChild(it.el); }
     el.cards.appendChild(frag);
     for (const it of items) it.h = it.el.offsetHeight;
-    const { w, h: hh } = place(root, items);
+    const size = place(root, items, dir);
+    const { w, h: hh } = size;
     for (const it of items) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; }
-    drawEdges(el.edges, plan, items, w, hh);
-    drawLevels(plan, idx, items);
+    drawEdges(el.edges, plan, items, size);
+    drawLevels(plan, idx, items, size);
     state.items = items;
     state.bounds = { w, h: hh };
-  }
-
-  /* Positions every item (x by level, y by layout); returns the size. */
-  function place(root, items, top) {
-    layout(root, top == null ? TOP : top);
-    let maxX = 0, maxY = 0;
-    for (const it of items) {
-      it.x = PAD + it.depth * (CARD_W + GAP_X);
-      if (it.kind === 'top') continue;
-      maxX = Math.max(maxX, it.x + CARD_W); maxY = Math.max(maxY, it.y + it.h);
-    }
-    return { w: maxX + PAD + 48, h: maxY + PAD }; // + room for links that loop round on the right
+    if (state.dir && dir !== state.dir) fit(); // a new direction: show the whole tree again
+    state.dir = dir;
   }
 
   function svg(tag, attrs, parent) {
@@ -186,20 +240,34 @@
   const edgeState = (parent, branch) =>
     parent.status === 'abandoned' ? 'off' : !parent.outcome ? 'pending' : parent.outcome === branch ? 'on' : 'off';
 
-  /* The edges as plain data, shared with the image export:
-   * [{d, cls, dot: {x, y, icon} | null}] */
-  function edgeList(plan, items) {
+  /* The edges as plain data, shared with the image and slide exports:
+   * [{d, segs, cls, from, to, loop, dot: {x, y, icon} | null}]. `segs` is the
+   * path as points (['M', p], ['C', p, p, p], ['L', p]); `to` is null for an
+   * extra parent's link, which enters its card off-centre. */
+  function edgeList(plan, items, size) {
     const out = [];
     const byKey = {};
     for (const it of items) byKey[it.key] = it;
+    const pt = size.pt;
+    const push = (segs, cls, from, to, dot, loop) => {
+      const P = segs.map(([c, ...ps]) => [c, ...ps.map((p) => pt(p[0], p[1]))]);
+      const d = P.map(([c, ...ps]) => c + ps.map((p) => `${+p[0].toFixed(1)},${+p[1].toFixed(1)}`).join(' ')).join(' ');
+      const dt = dot && pt(dot[0], dot[1]);
+      out.push({ d, segs: P, cls, from, to, loop: !!loop, dot: dot ? { x: dt[0], y: dt[1], icon: dot[2] } : null });
+    };
+    // in flow coordinates: a card is left at u (its side facing its parent)
+    // and leaves at u + us; v + cs/2 is its middle across the flow
+    const curve = (u1, v1, u2, v2) => { const m = (u1 + u2) / 2; return [['M', [u1, v1]], ['C', [m, v1], [m, v2], [u2, v2]]]; };
     for (const it of items) {
       const p = it.parent;
       if (!p || p.kind === 'top') continue;
-      const x1 = p.x + CARD_W, y1 = p.y + p.h / 2, x2 = it.x, y2 = it.y + it.h / 2, mx = (x1 + x2) / 2;
-      if (p.kind === 'question') { out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, cls: 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), dot: null }); continue; }
+      const u1 = p.u + p.us, v1 = p.v + p.cs / 2, u2 = it.u, v2 = it.v + it.cs / 2;
+      if (p.kind === 'question') { push(curve(u1, v1, u2, v2), 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), p, it); continue; }
       const b = it.kind === 'stub' ? it.branch : it.node.branch;
-      if (it.kind === 'stub') { out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, cls: `e-${b} e-stub`, dot: null }); continue; }
-      out.push({ d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 22},${y2} L${x2},${y2}`, cls: `e-${b} e-${edgeState(p.node, b)}`, dot: { x: x2 - 14, y: y2, icon: RT.model.ICON[b] } });
+      if (it.kind === 'stub') { push(curve(u1, v1, u2, v2), `e-${b} e-stub`, p, it); continue; }
+      const segs = curve(u1, v1, u2 - 22, v2);
+      segs.push(['L', [u2, v2]]);
+      push(segs, `e-${b} e-${edgeState(p.node, b)}`, p, it, [u2 - 14, v2, RT.model.ICON[b]]);
     }
     // extra parents: dashed, from wherever that parent sits (skipped while hidden)
     for (const it of items) {
@@ -207,24 +275,25 @@
       it.node.links.forEach((l, i) => {
         const p = byKey[l.from];
         if (!p) return;
-        const x1 = p.x + CARD_W, y1 = p.y + p.h / 2, y2 = it.y + Math.min(it.h - 12, it.h / 2 + 20 * (i + 1));
+        const step = it.cs > 100 ? 30 : 20;
+        const u1 = p.u + p.us, v1 = p.v + p.cs / 2, v2 = it.v + Math.min(it.cs - 12, it.cs / 2 + step * (i + 1));
         const cls = `e-link e-${l.branch} e-${edgeState(p.node, l.branch)}`, icon = RT.model.ICON[l.branch];
-        if (it.x >= x1) { // the usual case: the child sits in a later column; enter from the left
-          const x2 = it.x, bend = Math.max(50, (x2 - x1) / 2);
-          out.push({ d: `M${x1},${y1} C${x1 + bend},${y1} ${x2 - 22 - bend},${y2} ${x2 - 22},${y2} L${x2},${y2}`, cls, dot: { x: x2 - 14, y: y2, icon } });
-        } else {          // same or earlier column: loop round on the right and enter from the right
-          const xe = it.x + CARD_W, out2 = Math.max(x1, xe) + 44;
-          out.push({ d: `M${x1},${y1} C${out2},${y1} ${out2},${y2} ${xe + 22},${y2} L${xe},${y2}`, cls, dot: { x: xe + 14, y: y2, icon } });
+        if (it.u >= u1) { // the usual case: the child sits in a later level; enter on its near side
+          const u2 = it.u, bend = Math.max(50, (u2 - u1) / 2);
+          push([['M', [u1, v1]], ['C', [u1 + bend, v1], [u2 - 22 - bend, v2], [u2 - 22, v2]], ['L', [u2, v2]]], cls, p, null, [u2 - 14, v2, icon]);
+        } else {          // same or earlier level: loop round past both and enter on its far side
+          const ue = it.u + it.us, o = Math.max(u1, ue) + 44;
+          push([['M', [u1, v1]], ['C', [o, v1], [o, v2], [ue + 22, v2]], ['L', [ue, v2]]], cls, p, null, [ue + 14, v2, icon], true);
         }
       });
     }
     return out;
   }
 
-  function drawEdges(s, plan, items, w, hgt) {
-    s.setAttribute('width', w); s.setAttribute('height', hgt);
+  function drawEdges(s, plan, items, size) {
+    s.setAttribute('width', size.w); s.setAttribute('height', size.h);
     s.textContent = '';
-    for (const e of edgeList(plan, items)) {
+    for (const e of edgeList(plan, items, size)) {
       svg('path', { d: e.d, class: 'edge ' + e.cls }, s);
       if (e.dot) {
         svg('circle', { cx: e.dot.x, cy: e.dot.y, r: 8, class: 'edge-dot ' + e.cls }, s);
@@ -233,13 +302,19 @@
     }
   }
 
-  /* One label per column: "Level 2 · 1/3 tested", green when every
-   * hypothesis of that level has an outcome (or was abandoned). */
-  function drawLevels(plan, idx, items) {
-    el.levels.innerHTML = levelList(plan, idx, items).map((l) => l.pct == null
-      ? `<div class="level" style="left:${l.x}px">${l.text}</div>`
-      : `<div class="level${l.done ? ' complete' : ''}" style="left:${l.x}px" title="${l.t} of ${l.n} hypotheses at this level have a result">
-          ${l.text}<span class="bar"><i style="width:${l.pct}%"></i></span></div>`).join('');
+  /* One label per level: "Level 2 · 1/3 tested", green when every
+   * hypothesis of that level has an outcome (or was abandoned). Above each
+   * column, or in the left gutter beside each row. */
+  function drawLevels(plan, idx, items, size) {
+    const v = vertical(size.dir);
+    el.levels.className = v ? 'levels-v' : '';
+    el.levels.innerHTML = levelList(plan, idx, items, size).map((l) => {
+      const pos = `left:${l.x}px;top:${l.y}px`;
+      return l.pct == null
+        ? `<div class="level" style="${pos}">${l.text}</div>`
+        : `<div class="level${l.done ? ' complete' : ''}" style="${pos}" title="${l.t} of ${l.n} hypotheses at this level have a result">
+          <span>${l.text}</span><span class="bar"><i style="width:${l.pct}%"></i></span></div>`;
+    }).join('');
   }
 
   /* ---------- pan & zoom ---------- */
@@ -333,22 +408,30 @@
     h.select(card ? card.dataset.id : null);
   }
 
-  /* Level labels as data, shared with the image export: [{x, text, done, pct}] */
-  function levelList(plan, idx, items) {
+  /* Level labels as data, shared with the exports: [{x, y, w, text, done, pct}].
+   * Columns: above the band, as wide as a card. Rows: in the gutter on the
+   * left, level with the cards' side that faces their parent. */
+  const LEVEL_H = 30;
+  function levelList(plan, idx, items, size) {
     const lv = {};
     for (const n of Object.values(plan.nodes)) {
       const d = idx.depth[n.id];
       const l = lv[d] = lv[d] || { n: 0, t: 0 };
       l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
     }
-    const maxDepth = items.reduce((m, it) => Math.max(m, it.depth), 0);
-    const out = [{ x: PAD, text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null }];
-    for (let d = 1; d <= maxDepth; d++) {
+    const v = vertical(size.dir);
+    const at = (d) => {
+      const b = size.bands[d];
+      if (!v) return { x: b.x, y: b.y - (TOP - 14), w: CARD_W };
+      return { x: PAD, y: size.dir === 'bt' ? b.y + b.h - LEVEL_H : b.y + 2, w: GUTTER - 20 };
+    };
+    const out = [Object.assign(at(0), { text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null })];
+    for (let d = 1; d < size.bands.length; d++) {
       const l = lv[d];
-      if (l) out.push({ x: PAD + d * (CARD_W + GAP_X), text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t });
+      if (l) out.push(Object.assign(at(d), { text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
     }
     return out;
   }
 
-  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, CARD_W, TOP };
+  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, TOP, LEVEL_H };
 })(window.RT);
