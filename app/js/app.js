@@ -226,6 +226,24 @@
     toast('Deleted. ⌘Z to undo.');
   }
 
+  /* A hypothesis's conclusion as a box of its own in the tree, between it and
+   * its follow-ups. The text stays the hypothesis's conclusion. */
+  function conclusionBox(id, on) {
+    const n = S.plan.nodes[id];
+    if (!n || n.conclusionBox === on) return;
+    n.conclusionBox = on;
+    change();
+    if (on) editConclusion(id);
+    else { if (S.sel === id) RT.panel.render(); toast(`Box removed. The conclusion stays with ${M.index(S.plan).tag(id)}.`); }
+  }
+
+  /* Select a hypothesis and put the cursor in its conclusion. */
+  function editConclusion(id) {
+    if (!S.plan.nodes[id]) return;
+    select(id);
+    RT.panel.focusConclusion();
+  }
+
   function toggleCollapse(id) {
     const n = S.plan.nodes[id];
     if (!n) return;
@@ -444,7 +462,7 @@
     const handlers = {
       getPlan: () => S.plan,
       getSelection: () => S.sel,
-      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, openExample, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };

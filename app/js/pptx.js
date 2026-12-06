@@ -215,6 +215,18 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     // cards
     const H = X.HEAD, PADX = X.PAD_X;
     items.forEach((it) => {
+      if (it.kind === 'concl') {   // a conclusion box: outlined in its outcome's colour
+        const n = it.node, k = n.outcome || (n.status === 'abandoned' ? 'abandoned' : 'planned'), st = PAL[k];
+        const a = M.pathState(plan, n, memo) === 'off' ? 0.5 : 1, CW = RT.tree.CONC_W;
+        const head = run(idx.tag(n.id, 'C'), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
+          + run('   ' + (n.outcome ? M.ICON[n.outcome] + ' ' + M.OUTCOME_LABEL[n.outcome] : 'Not concluded yet'), { size: pt(10.5), bold: true, color: st, alpha: a });
+        const body = run(it.c.text.join(' '), { size: pt(12), color: it.c.empty ? PAL.ink3 : PAL.ink, italic: it.c.empty, font, alpha: a });
+        out.push(shape(ids.get(it), idx.tag(n.id, 'C'), X0(it.x), Y0(it.y), px(CW), px(it.h), {
+          geom: 'roundRect', adj: E((14 / Math.min(CW, it.h)) * 100000), fill: PAL[k + '-bg'], fillAlpha: a, line: st, lineAlpha: a, lineW: Math.max(9525, 1.5 * s),
+          inset: [px(PADX), px(6), px(PADX - 2), px(4)], paras: para(head, { size: pt(12) }) + para(body, { before: pt(8), size: pt(12) }),
+        }));
+        return;
+      }
       const n = it.node, v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
       const a = n && M.pathState(plan, n, memo) === 'off' ? 0.5 : 1;

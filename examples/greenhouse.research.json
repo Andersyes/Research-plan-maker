@@ -14,6 +14,7 @@
   ],
   "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
   "font": "serif",
+  "direction": "lr",
   "createdAt": "2026-08-28T09:00:00.000Z",
   "updatedAt": "2026-09-28T08:00:00.000Z",
   "seq": 7,
@@ -173,6 +174,7 @@
       "notes": "",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-shade": {
@@ -201,6 +203,7 @@
       "notes": "",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-nitrogen": {
@@ -234,6 +237,7 @@
       "notes": "",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": true,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-clog": {
@@ -270,6 +274,7 @@
         }
       ],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-leach": {
@@ -303,6 +308,7 @@
       "notes": "",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-root": {
@@ -331,6 +337,7 @@
       "notes": "A quick inspection of 5 plants showed healthy white roots. Revisit if the nitrogen line of inquiry fails.",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     },
     "ex-heat": {
@@ -359,6 +366,7 @@
       "notes": "",
       "comments": [],
       "collapsed": false,
+      "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     }
   }

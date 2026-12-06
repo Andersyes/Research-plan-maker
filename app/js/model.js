@@ -59,7 +59,7 @@ window.RT = window.RT || {};
       hypothesis: '', confidence: null, test: emptyTest(),
       status: 'planned', outcome: null,
       conclusion: '', concludedAt: null,
-      evidence: [], notes: '', comments: [], collapsed: false, createdAt: now(),
+      evidence: [], notes: '', comments: [], collapsed: false, conclusionBox: false, createdAt: now(),
     };
   }
 
@@ -317,7 +317,7 @@ window.RT = window.RT || {};
     const nodes = {};
     for (const n of Object.values(plan.nodes)) {
       const c = clone(n);
-      delete c.comments; delete c.collapsed;
+      delete c.comments; delete c.collapsed; delete c.conclusionBox;
       nodes[n.id] = c;
     }
     const s = { id: rid('s'), name, at: now(), data: { title: plan.title, questions: clone(plan.questions), context: plan.context, nodes } };
@@ -395,6 +395,7 @@ window.RT = window.RT || {};
     n.notes = str(r.notes);
     n.comments = normComments(r.comments);
     n.collapsed = !!r.collapsed;
+    n.conclusionBox = !!r.conclusionBox; // the conclusion drawn as its own box between this and its follow-ups
     n.createdAt = typeof r.createdAt === 'string' ? r.createdAt : fallbackDate;
     n.links = Array.isArray(r.links)
       ? r.links.filter((l) => l && typeof l.from === 'string' && OUTCOMES.includes(l.branch)).map((l) => ({ from: l.from, branch: l.branch }))
@@ -477,7 +478,7 @@ window.RT = window.RT || {};
       const questions = normQuestions(d);
       if (!Array.isArray(d.questions)) questions[0].id = p.questions[0].id; // older files: the one question is the first one now
       const nodes = normNodes(d.nodes, p.createdAt, questions).nodes;
-      for (const n of Object.values(nodes)) { delete n.comments; delete n.collapsed; } // as takeSnapshot stores them
+      for (const n of Object.values(nodes)) { delete n.comments; delete n.collapsed; delete n.conclusionBox; } // as takeSnapshot stores them
       return {
         id: typeof s.id === 'string' ? s.id : rid('s'), name: str(s.name) || 'Snapshot', at: typeof s.at === 'string' ? s.at : p.createdAt,
         data: { title: str(d.title), questions, context: str(d.context), nodes },

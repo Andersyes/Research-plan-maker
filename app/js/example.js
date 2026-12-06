@@ -40,6 +40,7 @@
         },
         status: 'done', outcome: 'supported', concludedAt: '2026-09-24T14:20:00.000Z',
         conclusion: 'Plants in B are nitrogen-deficient: soil nitrate is 41 % lower and SPAD readings 18 % lower (p = 0.003). P, K and pH do not differ.',
+        conclusionBox: true,
         evidence: [{ label: 'Soil lab report', url: 'reports/soil-lab-2026-09.pdf' }],
       }),
       node('ex-clog', 4, 'ex-nitrogen', 'supported', {

@@ -4,7 +4,7 @@ A tool for planning and following a research project as a tree of hypotheses.
 
 - Each card is a **hypothesis** (H) with the **test** (T) that will decide it.
 - A test has three possible outcomes: **supported**, **refuted** or **inconclusive**. Each outcome opens a branch for the next hypothesis.
-- When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C).
+- When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C). The conclusion can also be drawn as a **box of its own** between the hypothesis and the next ones, so they clearly follow from what the test showed.
 - The path your results actually took is written out as the **research story**: what you learned, how you got there, what is open now. It can be copied or downloaded as Markdown, or printed to PDF.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
 
@@ -84,6 +84,7 @@ npm run desktop
 | --- | --- |
 | Write the research question | Click the **RQ** card |
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |
+| Put a conclusion between two hypotheses | Point at a hypothesis and click **+ C1** on the side its follow-ups leave from, or **+ Show as a box in the tree** under Conclusion in the side panel. The box shows the outcome and the conclusion; click it to write the conclusion, ✕ to take the box away (the conclusion stays with the hypothesis) |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
 | Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
 | Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
@@ -191,6 +192,7 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, wi
       "notes": "…",
       "comments": [ … ],
       "collapsed": false,
+      "conclusionBox": false,   // the conclusion drawn as a box between this hypothesis and its follow-ups
       "createdAt": "…"
     }
   }

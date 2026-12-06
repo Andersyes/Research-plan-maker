@@ -9,6 +9,9 @@
    * cards side by side, the label gutter on the left and the top margin. */
   const GAP_ROW = 60, GAP_SIDE = 22, GAP_Q_SIDE = 64, GUTTER = 136, TOP_V = 24;
   const LOOP = 48; // room past the last level for links that loop round
+  /* A conclusion box: narrower than a card, in its own band between two
+   * levels, nearer its hypothesis than the next level is. */
+  const CONC_W = 200, GAP_C = 40, GAP_C_ROW = 34;
   const BRANCH_TEXT = { supported: 'If supported', refuted: 'If refuted', inconclusive: 'If inconclusive' };
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -34,6 +37,8 @@
     el.canvas.addEventListener('click', onClick);
     el.canvas.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      const box = e.target.closest && e.target.closest('.card[data-cbox]');
+      if (box) { e.preventDefault(); h.editConclusion(box.dataset.cbox); return; }
       const card = e.target.closest && e.target.closest('.card[data-id]');
       if (card) { e.preventDefault(); h.select(card.dataset.id); }
     });
@@ -56,14 +61,20 @@
     const make = (n, parent) => {
       const it = { key: n.id, kind: 'node', node: n, depth: idx.depth[n.id], children: [], parent };
       items.push(it); parent.children.push(it);
+      // its conclusion as a box of its own: the follow-ups then leave from it
+      let from = it;
+      if (n.conclusionBox) {
+        from = { key: n.id + ':c', kind: 'concl', node: n, depth: it.depth, slot: 2 * it.depth + 1, w: CONC_W, children: [], parent: it };
+        items.push(from); it.children.push(from);
+      }
       const kids = idx.children(n.id);
       if (n.collapsed && kids.length) { it.hidden = count(n.id); return; }
       for (const b of RT.model.OUTCOMES) {
         const ks = kids.filter((k) => k.branch === b);
-        ks.forEach((k) => make(k, it));
+        ks.forEach((k) => make(k, from));
         if (stubs && !ks.length && wantsStub(n, b)) {
-          const s = { key: n.id + ':' + b, kind: 'stub', parentId: n.id, branch: b, depth: it.depth + 1, children: [], parent: it };
-          items.push(s); it.children.push(s);
+          const s = { key: n.id + ':' + b, kind: 'stub', parentId: n.id, branch: b, depth: it.depth + 1, children: [], parent: from };
+          items.push(s); from.children.push(s);
         }
       }
     };
@@ -114,6 +125,17 @@
       }
       return b;
     }
+    if (it.kind === 'concl') {
+      const n = it.node, o = n.outcome;
+      const d = document.createElement('div');
+      d.className = `card cbox st-${o || (n.status === 'abandoned' ? 'abandoned' : 'planned')} ps-${RT.model.pathState(plan, n, memo)}` + (sel === n.id ? ' selected' : '');
+      d.dataset.cbox = n.id; d.tabIndex = 0;
+      d.title = `The conclusion of ${idx.tag(n.id)}: click to write it`;
+      d.innerHTML = `<div class="card-head"><span class="hid">${idx.tag(n.id, 'C')}</span><span class="badge">${o ? RT.model.ICON[o] + ' ' + RT.model.OUTCOME_LABEL[o] : 'Not concluded yet'}</span>
+        <button type="button" class="cbox-x" data-cbox-off="${n.id}" title="Remove the box (the conclusion stays with ${idx.tag(n.id)})" aria-label="Remove the conclusion box">✕</button></div>
+        <div class="card-body"><div class="card-concl">${n.conclusion.trim() ? esc(n.conclusion) : `<span class="placeholder">What did ${idx.tag(n.id)} show?</span>`}</div></div>`;
+      return d;
+    }
     const n = it.node, tag = (l) => idx.tag(n.id, l);
     const d = document.createElement('div');
     d.className = `card st-${RT.model.visual(n)} ps-${RT.model.pathState(plan, n, memo)}` + (sel === n.id ? ' selected' : '');
@@ -131,9 +153,10 @@
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
         <div class="card-line"><span class="tag">${tag('T')}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
-        ${n.conclusion.trim() ? `<div class="card-line concl"><span class="tag">${tag('C')}</span>${esc(n.conclusion)}</div>` : ''}
+        ${n.conclusion.trim() && !n.conclusionBox ? `<div class="card-line concl"><span class="tag">${tag('C')}</span>${esc(n.conclusion)}</div>` : ''}
         ${also}
-      </div>`;
+      </div>
+      ${n.conclusionBox ? '' : `<button type="button" class="add-cbox" data-cbox-on="${n.id}" title="Insert a conclusion box between ${tag('H')} and what follows it">+ ${tag('C')}</button>`}`;
     return d;
   }
 
@@ -164,23 +187,31 @@
     const vert = vertical(dir), rev = dir === 'rl' || dir === 'bt';
     const gap = vert ? GAP_SIDE : GAP_Y;
     for (const it of items) {
-      it.us = vert ? it.h : CARD_W;   // size along the flow
-      it.cs = vert ? CARD_W : it.h;   // size across it
+      const w = it.w || CARD_W;
+      it.us = vert ? it.h : w;        // size along the flow
+      it.cs = vert ? w : it.h;        // size across it
       it.gapAll = gap;
+      it.slot = it.slot != null ? it.slot : 2 * it.depth; // its band: levels even, conclusion boxes odd
     }
     root.cs = 0; root.gapAll = gap; root.gap = vert ? GAP_Q_SIDE : GAP_Q;
     across(root, 0);
-    // bands: each level as deep as its deepest card
-    const depthSize = [];
-    for (const it of items) if (it.depth >= 0) depthSize[it.depth] = Math.max(depthSize[it.depth] || 0, it.us);
+    // bands: each level as deep as its deepest card, and a band for the
+    // conclusion boxes after a level when it has any
+    const slotSize = [];
+    for (const it of items) if (it.depth >= 0) slotSize[it.slot] = Math.max(slotSize[it.slot] || 0, it.us);
     const U = [];
-    let u = 0;
-    for (let d = 0; d < depthSize.length; d++) { U[d] = u; u += (depthSize[d] || 0) + (vert ? GAP_ROW : GAP_X); }
-    const uEnd = Math.max(0, u - (vert ? GAP_ROW : GAP_X)) + LOOP;
+    let u = 0, lastGap = 0;
+    for (let sl = 0; sl < slotSize.length; sl++) {
+      if (slotSize[sl] == null) continue;
+      U[sl] = u;
+      lastGap = slotSize[sl + 1] != null && sl % 2 === 0 ? (vert ? GAP_C_ROW : GAP_C) : (vert ? GAP_ROW : GAP_X);
+      u += slotSize[sl] + lastGap;
+    }
+    const uEnd = Math.max(0, u - lastGap) + LOOP;
     let vEnd = 0;
     for (const it of items) {
       if (it.depth < 0) continue;
-      it.u = U[it.depth];
+      it.u = U[it.slot];
       vEnd = Math.max(vEnd, it.v + it.cs);
     }
     const ox = vert ? PAD + GUTTER : PAD, oy = extra + (vert ? TOP_V : TOP);
@@ -197,7 +228,8 @@
       const b = box(it.u, it.v, it.us, it.cs);
       it.x = b.x; it.y = b.y;
     }
-    const bands = depthSize.map((sz, d) => Object.assign({ depth: d }, box(U[d], 0, sz || 0, vEnd)));
+    const bands = [];
+    for (let sl = 0; sl < slotSize.length; sl += 2) bands.push(Object.assign({ depth: sl / 2 }, box(U[sl] || 0, 0, slotSize[sl] || 0, vEnd)));
     const w = vert ? ox + vEnd + PAD : ox + uEnd + PAD;
     const h = vert ? oy + uEnd + PAD : oy + vEnd + PAD;
     return { w, h, dir, bands, pt };
@@ -247,7 +279,7 @@
   function edgeList(plan, items, size) {
     const out = [];
     const byKey = {};
-    for (const it of items) byKey[it.key] = it;
+    for (const it of items) byKey[it.kind === 'concl' ? it.node.id : it.key] = it; // links leave from the conclusion box when there is one
     const pt = size.pt;
     const push = (segs, cls, from, to, dot, loop) => {
       const P = segs.map(([c, ...ps]) => [c, ...ps.map((p) => pt(p[0], p[1]))]);
@@ -263,6 +295,7 @@
       if (!p || p.kind === 'top') continue;
       const u1 = p.u + p.us, v1 = p.v + p.cs / 2, u2 = it.u, v2 = it.v + it.cs / 2;
       if (p.kind === 'question') { push(curve(u1, v1, u2, v2), 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), p, it); continue; }
+      if (it.kind === 'concl') { push(curve(u1, v1, u2, v2), 'e-concl' + (p.node.outcome ? ' e-' + p.node.outcome : ''), p, it); continue; }
       const b = it.kind === 'stub' ? it.branch : it.node.branch;
       if (it.kind === 'stub') { push(curve(u1, v1, u2, v2), `e-${b} e-stub`, p, it); continue; }
       const segs = curve(u1, v1, u2 - 22, v2);
@@ -350,9 +383,10 @@
 
   function ensureVisible(key) {
     const it = state.items.find((i) => i.key === key);
+    const w = it && (it.w || CARD_W);
     if (!it) return;
     const r = el.canvas.getBoundingClientRect(), k = state.k, m = 28;
-    const sx = state.x + it.x * k, sy = state.y + it.y * k, sw = CARD_W * k, sh = it.h * k;
+    const sx = state.x + it.x * k, sy = state.y + it.y * k, sw = w * k, sh = it.h * k;
     let dx = 0, dy = 0;
     if (sx < m) dx = m - sx; else if (sx + sw > r.width - m) dx = r.width - m - sx - sw;
     if (sy < m) dy = m - sy; else if (sy + sh > r.height - 64) dy = r.height - 64 - sy - sh;
@@ -395,6 +429,10 @@
     const ex = t.closest('[data-act="example"]');
     if (ex) { h.openExample(); return; }
     if (t.closest('.empty-hint')) return;
+    const on = t.closest('[data-cbox-on]'), off = t.closest('[data-cbox-off]');
+    if (on || off) { h.conclusionBox((on || off).dataset[on ? 'cboxOn' : 'cboxOff'], !!on); return; }
+    const box = t.closest('[data-cbox]');
+    if (box) { h.editConclusion(box.dataset.cbox); return; }
     const c = t.closest('[data-collapse]');
     if (c) { h.toggleCollapse(c.dataset.collapse); return; }
     const s = t.closest('[data-stub]');
@@ -433,5 +471,5 @@
     return out;
   }
 
-  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, TOP, LEVEL_H };
+  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, CONC_W, TOP, LEVEL_H };
 })(window.RT);

@@ -95,6 +95,11 @@
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
   }
 
+  function focusConclusion() {
+    const t = host.querySelector('#f-concl');
+    if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+
   function focusComments() {
     const t = host.querySelector('#f-comment');
     if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); }
@@ -260,7 +265,10 @@
       </div>
 
       <div class="section"><h3><span class="tag">${tag('C')}</span>Conclusion</h3>
-        <textarea id="f-concl" data-bind="conclusion" rows="3" placeholder="What did you learn? What does it mean for the research question?">${esc(n.conclusion)}</textarea></div>
+        <textarea id="f-concl" data-bind="conclusion" rows="3" placeholder="What did you learn? What does it mean for the research question?">${esc(n.conclusion)}</textarea>
+        <div class="cbox-row">${n.conclusionBox
+          ? `<button type="button" data-act="cbox-off">Remove the box from the tree</button><span class="hint">The tree shows this conclusion as a box between ${tag('H')} and its follow-ups.</span>`
+          : `<button type="button" data-act="cbox-on">+ Show as a box in the tree</button><span class="hint">Between ${tag('H')} and its follow-ups, so they read as coming from this conclusion.</span>`}</div></div>
 
       <div class="section"><h3>Evidence</h3>
         ${n.evidence.map((e, i) => `<div class="ev-row">
@@ -342,6 +350,7 @@
     if (act === 'goto-comments') { h.select(a.dataset.id, true); focusComments(); return; }
     if (act === 'add-root') { h.addHypothesis(null, null, a.dataset.rq || null); return; }
     if (act === 'add-q') { h.addQuestion(); return; }
+    if ((act === 'cbox-on' || act === 'cbox-off') && n) { h.conclusionBox(n.id, act === 'cbox-on'); render(); return; }
     if (act === 'q-show') { h.select(a.dataset.rq, true); return; }
     if (act === 'q-del') {
       const i = plan.questions.findIndex((q) => q.id === a.dataset.rq);
@@ -412,5 +421,5 @@
     if (act === 'ev-add') { const ins = host.querySelectorAll('[data-evf="label"]'); if (ins.length) ins[ins.length - 1].focus(); }
   }
 
-  RT.panel = { init, render, focusFirst, focusComments };
+  RT.panel = { init, render, focusFirst, focusComments, focusConclusion };
 })(window.RT);

@@ -55,6 +55,11 @@
       const hyp = wrap(it.q.text || 'Research question not written yet', F.hyp, inner, 5);
       return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP_LH + 10 };
     }
+    if (it.kind === 'concl') {
+      const n = it.node;
+      const text = wrap(n.conclusion.trim() || `What did ${idx.tag(n.id)} show?`, F.line, RT.tree.CONC_W - 4 - PAD_X * 2, 5);
+      return { hyp: [], rows: [], text, empty: !n.conclusion.trim(), h: HEAD + 8 + text.length * LINE_LH + 10 };
+    }
     const n = it.node, T = (l) => idx.tag(n.id, l);
     const hyp = wrap(n.hypothesis || '(hypothesis not written)', F.hyp, inner, 4);
     const rows = [];
@@ -63,7 +68,7 @@
       rows.push({ tag, color, ind, lines: wrap(text, F.line, inner, 2, ind) });
     };
     row(T('T'), n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
-    if (n.conclusion.trim()) row(T('C'), n.conclusion, PAL.ink);
+    if (n.conclusion.trim() && !n.conclusionBox) row(T('C'), n.conclusion, PAL.ink);
     if (n.links.length) row('', 'also after ' + n.links.map((l) => `${idx.tag(l.from)} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
     const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
     return { hyp, rows, h };
@@ -138,6 +143,7 @@
     }
     // cards
     items.forEach((it, i) => {
+      if (it.kind === 'concl') { o.push(conclBox(it, i, plan, idx, memo)); return; }
       const n = it.node, W2 = RT.tree.CARD_W, h = it.h;
       const v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
@@ -181,6 +187,28 @@
     o.push(`<text x="${W - 40}" y="${ly}" font-size="11" text-anchor="end" fill="${PAL.ink3}">${esc(RT.util.date(new Date().toISOString()))} · Research Tree</text>`);
     o.push('</svg>');
     return { svg: o.join('\n'), w: W, h: H };
+  }
+
+  /* A conclusion box: outlined in its outcome's colour, the outcome in its head. */
+  function conclBox(it, i, plan, idx, memo) {
+    const n = it.node, W2 = RT.tree.CONC_W, h = it.h, o = [];
+    const k = n.outcome || (n.status === 'abandoned' ? 'abandoned' : 'planned');
+    const st = PAL[k], stBg = PAL[k + '-bg'];
+    const off = M.pathState(plan, n, memo) === 'off';
+    o.push(`<g transform="translate(${it.x},${it.y})"${off ? ' opacity="0.5"' : ''}>`);
+    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="14"/></clipPath>`);
+    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/></g>`);
+    o.push(`<rect x="0.75" y="0.75" width="${W2 - 1.5}" height="${h - 1.5}" rx="14" fill="none" stroke="${st}" stroke-width="1.5"/>`);
+    o.push(`<text x="12" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${idx.tag(n.id, 'C')}</text>`);
+    const badge = n.outcome ? `${M.ICON[n.outcome]} ${M.OUTCOME_LABEL[n.outcome]}` : 'Not concluded yet';
+    o.push(`<text x="${W2 - 10}" y="17" font-size="11" font-weight="700" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
+    let y = HEAD + 8;
+    for (const line of it.c.text) {
+      y += LINE_LH;
+      o.push(`<text x="${PAD_X}" y="${y - 4}" font-size="12"${it.c.empty ? ' font-style="italic"' : ''} fill="${it.c.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
+    }
+    o.push('</g>');
+    return o.join('\n');
   }
 
   async function png(plan) {
