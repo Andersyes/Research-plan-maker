@@ -542,6 +542,7 @@ button.danger { background: var(--refuted); border-color: var(--refuted); color:
 .tl-m { position: absolute; top: 4px; height: 18px; font-size: 12px; font-weight: 650; padding-left: 6px; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
 .tl-d { position: absolute; top: 26px; height: 18px; font-size: 10.5px; color: var(--ink-3); padding-left: 3px; border-left: 1px solid var(--line-2); overflow: hidden; }
 .tl-d.we { color: var(--ink-3); opacity: .6; }
+.cal-export { display: inline-flex; gap: 4px; }
 .tl-labels { position: sticky; left: 0; z-index: 3; flex: none; width: 290px; background: var(--surface); border-right: 1px solid var(--line); }
 .tl-lab { position: absolute; left: 0; right: 0; height: 30px; display: flex; align-items: center; gap: 6px; padding-right: 8px; font-size: 12.5px; text-align: left;
   border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent; white-space: nowrap; overflow: hidden; }

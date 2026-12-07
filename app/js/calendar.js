@@ -319,5 +319,7 @@
     return [span[0], max(addDays(span[1], k), span[0])];
   }
 
-  RT.calendar = { init, render, items, today };
+  /* What the export draws: the view on screen, its scale and its month. */
+  const view = () => ({ view: prefs.view === 'month' ? 'month' : 'timeline', scale: SCALES[prefs.scale] ? prefs.scale : 'week', month: state.month });
+  RT.calendar = { init, render, items, today, view, SCALES, days: { toDay, fromDay, addDays, diff, fmt, firstOfMonth, nextMonth } };
 })(window.RT);

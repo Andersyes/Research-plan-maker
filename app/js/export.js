@@ -270,6 +270,11 @@
 
   async function png(plan) {
     const { svg, w, h } = build(plan);
+    return toPng(svg, w, h);
+  }
+
+  /* Any SVG drawn here as a PNG, at twice its size when that fits. */
+  async function toPng(svg, w, h) {
     const scale = Math.min(2, 16000 / Math.max(w, h));
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
     try {
@@ -285,5 +290,5 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  RT.exporter = { svg: (plan) => build(plan).svg, png, layout, edgeStyle, PAL, HEAD, LINE_LH, PAD_X, hyp: () => HYP, dotR: DOT_R, simple };
+  RT.exporter = { svg: (plan) => build(plan).svg, png, toPng, wrap, width, layout, edgeStyle, PAL, HEAD, LINE_LH, PAD_X, hyp: () => HYP, dotR: DOT_R, simple };
 })(window.RT);

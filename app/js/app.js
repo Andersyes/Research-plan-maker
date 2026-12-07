@@ -560,6 +560,17 @@
     } catch (e) { toast('Could not export the image: ' + e.message, 6000); }
   }
 
+  /* The calendar as shown: this month, or the whole timeline. */
+  async function exportCalendar(kind) {
+    const v = RT.calexport.view();
+    const name = RT.files.slug(S.plan.title) + (v.view === 'month' ? '-calendar-' + v.month.slice(0, 7) : '-timeline') + '.' + kind;
+    try {
+      const data = kind === 'svg' ? RT.calexport.svg(S.plan) : kind === 'pptx' ? RT.calexport.pptx(S.plan) : await RT.calexport.png(S.plan);
+      const type = { svg: 'image/svg+xml', png: 'image/png', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[kind];
+      if (await RT.files.download(name, data, type)) toast('Exported ' + name);
+    } catch (e) { toast('Could not export the calendar: ' + e.message, 6000); }
+  }
+
   /* ---------- start ---------- */
   async function start() {
     const handlers = {
@@ -598,6 +609,7 @@
     $('btnSvg').onclick = () => exportImage('svg');
     $('btnPng').onclick = () => exportImage('png');
     $('btnPptx').onclick = () => exportImage('pptx');
+    for (const k of ['svg', 'png', 'pptx']) $('cal' + k[0].toUpperCase() + k.slice(1)).onclick = () => exportCalendar(k);
     $('autosave').onchange = (e) => {
       autosaveOn = e.target.checked;
       try { localStorage.setItem(AUTOSAVE_KEY, autosaveOn ? 'on' : 'off'); } catch (x) { /* this session only */ }

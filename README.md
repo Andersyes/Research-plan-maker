@@ -105,6 +105,7 @@ npm run desktop
 | Plan when a test runs | **When**: a start and an end date. **◆ Milestone** puts it in the calendar as a milestone |
 | See the calendar | **Calendar** → **Month** or **Timeline** (days, weeks or months). Drag a bar to move it, its ends to change its dates; click an undated item to schedule it |
 | Take something off the calendar | Select it and press Delete, click the **✕** at the end of its timeline row, or **Remove from the calendar** / **Clear dates** in the panel. Only the dates go: a hypothesis stays in the tree, an event stays without dates |
+| Export the calendar | **SVG**, **PNG** or **PPTX** in the calendar's toolbar: the month shown, or the whole timeline at its scale. See [Exporting the calendar](#exporting-the-calendar) |
 | Add a task, a presentation, a writing session… | **Calendar** → **+ Event**, or double-click a day in the month. An event has a kind, dates, notes, requirements, and can be a milestone |
 | Copy part of the tree | Select a hypothesis and ⌘C (copies it with its follow-ups) or ⌘X; select where it goes and ⌘V. On a hypothesis you pick the branch, on an RQ it becomes a first-level hypothesis, with nothing selected it goes to a new or existing question. The buttons in the panel do the same |
 | Copy a whole research question | **Copy the tree** in the question's panel, then ⌘V |
@@ -182,6 +183,10 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 **SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. Cards show their dates, ◆ milestones and requirements; the plots are in the research story and the shared page. All three use the light colours, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
 
+### Exporting the calendar
+
+The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it shows: in **Month**, the month on screen; in **Timeline**, the whole timeline (not just the part scrolled into view), with its rows, bars, milestones, the links and requirements between them, and the line for today. Items without dates are left out (the subtitle says how many). All three use the light colours and the tree's font, with the plan's title and a legend. **PPTX** gives one 16:9 slide drawn with editable shapes; a timeline is narrowed to fit the slide, and labels near its end go before their bar.
+
 ## File format
 
 A plan is one JSON file (`"format": "research-tree"`, `"version": 4`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 3 open without changes (their one `question` becomes the first of `questions`). A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
@@ -254,6 +259,7 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/js/story.js` | Research story, as HTML and Markdown |
 | `app/js/history.js` | Snapshots and the comparison with now |
 | `app/js/calendar.js` | The calendar: month grid and timeline, dragging dates, events |
+| `app/js/calexport.js` | The calendar as SVG, PNG and a PowerPoint slide |
 | `app/js/export.js` | The tree as SVG and PNG |
 | `app/js/pptx.js` | The tree as a PowerPoint slide with editable shapes (writes the .pptx itself, no library) |
 | `app/js/files.js` | Open, safe save, remember the file, notice outside changes: desktop, Chrome/Edge, other browsers |

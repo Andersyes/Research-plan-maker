@@ -152,10 +152,11 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     const P = (p) => `<a:pt x="${E(p[0] - x0)}" y="${E(p[1] - y0)}"/>`;
     const tag = { M: 'moveTo', C: 'cubicBezTo', L: 'lnTo' };
     const path = segs.map(([c, ...ps]) => `<a:${tag[c]}>${ps.map(P).join('')}</a:${tag[c]}>`).join('');
-    const dash = st.dash ? '<a:prstDash val="dash"/>' : '';
+    const dash = st.dash ? `<a:prstDash val="${st.dashType || 'dash'}"/>` : '';
+    const arrow = st.arrow ? '<a:tailEnd type="triangle" w="sm" len="sm"/>' : '';
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Link ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(x0)}" y="${E(y0)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>
 <a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${E(w)}" h="${E(h)}" fill="none">${path}</a:path></a:pathLst></a:custGeom>
-<a:noFill/><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}</a:ln></p:spPr></p:sp>`;
+<a:noFill/><a:ln w="${E(st.sw * 9525)}">${clr(st.color, st.op)}${dash}${arrow}</a:ln></p:spPr></p:sp>`;
   }
 
   function slide(plan) {
@@ -280,5 +281,7 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     return zip(pkg(slide(plan), plan.title.trim() || 'Research plan', M.fontOf(plan).office));
   }
 
-  RT.pptx = { slide: pptx, zip };
+  // the pieces, for the calendar's slide (calexport.js)
+  const lib = { zip, pkg, shape, run, para, freeform, E, XML, NS, EMPTY_TREE, SW, SH };
+  RT.pptx = { slide: pptx, zip, lib };
 })(window.RT);

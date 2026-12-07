@@ -97,6 +97,11 @@
           <span id="calTitle" class="cal-title"></span>
           <span class="spacer"></span>
           <span id="calScale" class="seg" role="group" aria-label="Timeline scale"></span>
+          <span class="cal-export" role="group" aria-label="Export the calendar">
+            <button type="button" id="calSvg" title="Export the calendar as shown (this month, or the whole timeline) as an SVG image">SVG</button>
+            <button type="button" id="calPng" title="Export the calendar as shown as a PNG image">PNG</button>
+            <button type="button" id="calPptx" title="Export the calendar as shown as a PowerPoint slide with editable shapes">PPTX</button>
+          </span>
           <button type="button" id="calAdd" class="primary" title="Add a task, a talk, a writing session, a deadline…">+ Event</button>
         </div>
         <div id="calBody" class="cal-body"></div>
@@ -147,6 +152,7 @@
   <script src="js/history.js"></script>
   <script src="js/export.js"></script>
   <script src="js/pptx.js"></script>
+  <script src="js/calexport.js"></script>
   <script src="js/share.js"></script>
   <script src="js/example.js"></script>
   <script src="js/app.js"></script>
