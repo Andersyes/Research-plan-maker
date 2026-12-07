@@ -207,7 +207,7 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
       if (e.dot) dots.push({ x: e.dot.x, y: e.dot.y, icon: e.dot.icon, st });
     }
     for (const d of dots) {
-      const r = 8;
+      const r = X.dotR();
       out.push(shape(nid++, 'Outcome', X0(d.x - r), Y0(d.y - r), px(2 * r), px(2 * r), { geom: 'ellipse', fill: PAL.bg, line: d.st.color, lineAlpha: Math.max(d.st.op, 0.5), lineW: 1.4 * s, anchor: 'ctr', wrap: false,
         paras: para(run(d.icon, { size: Math.max(5, pt(9.5)), bold: true, color: d.st.color, alpha: Math.max(d.st.op, 0.5) }), { align: 'ctr' }) }));
     }
@@ -227,17 +227,35 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
         }));
         return;
       }
+      if (it.kind === 'recap') {   // what the question's tree found
+        const r = it.c.r, RW = RT.tree.RECAP_W;
+        const head = run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: PAL.ink, font: mono })
+          + run('   Recap', { size: pt(12.5), bold: true, color: PAL.ink, font }) + run(`   ${r.tested} of ${r.total} tested`, { size: pt(11), color: PAL.ink2, font });
+        const ps = [para(head, { size: pt(12) })];
+        if (it.c.empty) ps.push(para(run(it.c.empty.join(' '), { size: pt(12), italic: true, color: PAL.ink3, font }), { before: pt(8), size: pt(12) }));
+        it.c.rows.forEach((row, k) => {
+          const c = PAL[row.n.outcome];
+          ps.push(para(run(row.tag + ' ', { size: pt(11), bold: true, color: c, font: mono }) + run(M.ICON[row.n.outcome] + ' ', { size: pt(12), bold: true, color: c, font })
+            + run(row.lines.join(' '), { size: pt(12), color: row.empty ? PAL.ink3 : PAL.ink, italic: row.empty, font }), { before: pt(k ? 5 : 8), size: pt(12) }));
+        });
+        out.push(shape(ids.get(it), M.rqLabel(plan, it.q.id) + ' recap', X0(it.x), Y0(it.y), px(RW), px(it.h), {
+          geom: 'roundRect', adj: E((14 / Math.min(RW, it.h)) * 100000), fill: '#ffffff', line: PAL.ink3, lineW: Math.max(9525, 1.5 * s),
+          inset: [px(PADX), px(6), px(PADX - 2), px(4)], paras: ps.join(''),
+        }));
+        return;
+      }
       const n = it.node, v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
       const a = n && M.pathState(plan, n, memo) === 'off' ? 0.5 : 1;
+      const simple = X.simple(), HY = X.hyp();
       const head = n
         ? run(idx.tag(n.id), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
-          + run('   ' + M.badge(n).toUpperCase(), { size: pt(9.5), bold: true, color: st, alpha: a, spc: 40 })
-          + (n.confidence != null && !RT.mode.simple ? run('   ' + n.confidence + '%', { size: pt(10), bold: true, color: PAL.ink2, alpha: a }) : '')
-          + (n.test.lockedAt && !RT.mode.simple ? run('   locked', { size: pt(9.5), color: PAL.ink3, alpha: a }) : '')
+          + (simple ? '' : run('   ' + M.badge(n).toUpperCase(), { size: pt(9.5), bold: true, color: st, alpha: a, spc: 40 }))
+          + (n.confidence != null && !simple ? run('   ' + n.confidence + '%', { size: pt(10), bold: true, color: PAL.ink2, alpha: a }) : '')
+          + (n.test.lockedAt && !simple ? run('   locked', { size: pt(9.5), color: PAL.ink3, alpha: a }) : '')
         : run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: st, font: mono }) + run('   RESEARCH QUESTION', { size: pt(9.5), bold: true, color: st, spc: 40 });
       const ps = [para(head, { size: pt(12) })];
-      ps.push(para(run(it.c.hyp.join(' '), { size: pt(13.5), bold: true, color: PAL.ink, font, alpha: a, strike: v === 'abandoned' }), { before: pt(8), line: 96000, size: pt(13.5) }));
+      ps.push(para(run(it.c.hyp.join(' '), { size: pt(HY.size), bold: true, color: PAL.ink, font, alpha: a, strike: v === 'abandoned' }), { before: pt(simple ? 10 : 8), line: 96000, size: pt(HY.size) }));
       for (const r of it.c.rows) {
         ps.push(para(run(r.tag ? r.tag + ' ' : '', { size: pt(11), bold: true, color: /(^|·)C/.test(r.tag) ? st : PAL.ink3, font: mono, alpha: a })
           + run(r.lines.join(' '), { size: pt(12), color: r.color, font, alpha: a }), { before: pt(4), size: pt(12) }));

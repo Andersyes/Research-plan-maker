@@ -7,6 +7,7 @@ A tool for planning and following a research project as a tree of hypotheses.
 - When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C). The conclusion can also be drawn as a **box of its own** between the hypothesis and the next ones, so they clearly follow from what the test showed.
 - The path your results actually took is written out as the **research story**: what you learned, how you got there, what is open now. It can be copied or downloaded as Markdown, or printed to PDF.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
+- At the end of each research question's tree, a **recap** lists what its tests found: each result and its conclusion, in tree order.
 - The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them.
 
 ## Running it
@@ -86,6 +87,7 @@ npm run desktop
 | Write the research question | Click the **RQ** card |
 | Keep only the essentials on screen | **Simple** at the top (next to the tabs); **Full** brings everything back. See [Simple and Full](#simple-and-full) |
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |
+| See what a research question has found | The **recap** box at the end of its tree lists each result with its conclusion, and how many hypotheses are tested. It updates by itself; write the conclusions in each hypothesis. Click it to open the question |
 | Put a conclusion between two hypotheses | Point at a hypothesis and click **+ C1** on the side its follow-ups leave from, or **+ Show as a box in the tree** under Conclusion in the side panel. The box shows the outcome and the conclusion; click it to write the conclusion, ✕ to take the box away (the conclusion stays with the hypothesis) |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
 | Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
@@ -132,7 +134,7 @@ IDs are computed, not stored, so they stay right when you add or delete hypothes
 
 ### Simple and Full
 
-**Simple** is for framing what matters most: the research questions, the hypotheses, their tests (method, prediction, what counts as supported or refuted), status, outcome and conclusion, and how they follow from each other. It hides the Calendar and History tabs, and on the cards and in the panel the confidence, estimate, dates, milestones, locking, requirements, evidence and plots, notes and comments. **Full** shows everything. Switching never deletes anything: what Simple hides is still in the plan and comes back in Full. The choice is kept on this computer, not in the plan file. Exports (SVG, PNG, PPTX, Share page) show the tree as the current view shows it.
+**Simple** is for framing what matters most: only the research questions and the hypotheses, and which outcome of one leads to the next. Cards hold just the hypothesis, in larger type and with more room between them; level labels drop their progress. Tests, results, conclusions and conclusion boxes, recaps, extra parents ("Follows from"), requirements, dates, milestones, confidence, plots, notes and comments are hidden, as are the Calendar and History tabs; the panel keeps the hypothesis, its next hypotheses, copy and paste, and Delete. **Full** shows everything. Switching never deletes anything: what Simple hides is still in the plan and comes back in Full. The choice is kept on this computer, not in the plan file. Exports (SVG, PNG, PPTX, Share page) show the tree as the current view shows it.
 
 ### Calendar and timeline
 

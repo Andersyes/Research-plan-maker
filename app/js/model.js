@@ -248,6 +248,16 @@ window.RT = window.RT || {};
     dropRequirementsOn(plan, new Set([id]));
   }
 
+  /* What a question's tree has found so far, for the recap at its end: the
+   * hypotheses with a result, in tree order, and how many are tested out of
+   * those not abandoned. */
+  function recap(plan, rqId, idx) {
+    idx = idx || index(plan);
+    const ns = idx.order.filter((id) => idx.rq[id] === rqId).map((id) => plan.nodes[id]);
+    const found = ns.filter((n) => n.outcome);
+    return { total: ns.filter((n) => n.status !== 'abandoned').length, tested: found.length, found };
+  }
+
   /* Takes a hypothesis's test or an event off the calendar: its dates go,
    * the hypothesis or event stays. Returns false if it had no dates. */
   function clearDates(plan, id) {
@@ -778,7 +788,7 @@ window.RT = window.RT || {};
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink, setBranch,
     EVENT_KINDS, EVENT_LABEL, NEEDS, NEED_LABEL, day, eventOf, holder, reqState, reqSummary, canRequire, addRequirement,
-    addEvent, removeEvent, clearDates, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
+    addEvent, removeEvent, clearDates, recap, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
     setStatus, setOutcome, lock, amend, stats,
     addComment, openComments, takeSnapshot, compare,
     normalize, serialize, parseText, pagePayload,

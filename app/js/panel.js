@@ -190,9 +190,8 @@
         <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it. A hypothesis can also follow from several results.</li>
         <li>The path your results actually took becomes the <b>research story</b>. <b>History</b> compares the plan with what happened.</li>
         <li>For a lighter view while framing the plan, switch to <b>Simple</b> at the top.</li>`
-        : `<li>Write what you will test and what would count as supported or refuted.</li>
-        <li>Record the <b>outcome</b> and the <b>conclusion</b> (C). Each outcome opens a branch for the next hypothesis.</li>
-        <li>This is the <b>Simple</b> view, to frame what matters most. <b>Full</b>, at the top, adds the calendar, requirements, milestones, confidence, plots, comments and History. Nothing is deleted when you switch.</li>`}
+        : `<li>Each outcome of a test opens a branch for the next hypothesis: what you would look at next if it is supported, or refuted.</li>
+        <li>This is the <b>Simple</b> view: the questions and the hypotheses only, to frame what matters most. <b>Full</b>, at the top, adds the tests, results, conclusions and recaps, the calendar, requirements, plots, comments and History. Nothing is deleted when you switch.</li>`}
       </ol></div>
     </div>`;
   }
@@ -349,16 +348,16 @@
 
     const desc = M.descendants(plan, n.id).length;
     const inCal = h.getView() === 'calendar';
-    const full = !RT.mode.simple;   // Simple: the hypothesis, its test, the result and where it sits in the tree
+    const full = !RT.mode.simple;   // Simple: the hypothesis and what follows from it, nothing else
     const only = (html) => (full ? html : '');
 
     return `<div class="panel-inner st-${M.visual(n)}">
-      <div class="p-head"><span class="p-id">${tag('H')}</span><span class="p-badge">${M.badge(n)}</span></div>
+      <div class="p-head"><span class="p-id">${tag('H')}</span>${only(`<span class="p-badge">${M.badge(n)}</span>`)}</div>
       <nav class="crumbs">${crumbs.join(' ')}</nav>
       ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
       ${only(confHTML)}
 
-      <div class="section"><h3><span class="tag">${tag('T')}</span>Test</h3>
+      ${only(`<div class="section"><h3><span class="tag">${tag('T')}</span>Test</h3>
         ${locked ? `<div class="lockbar">🔒 Prediction locked on ${esc(D(t.lockedAt, true))}<span class="spacer"></span><button type="button" data-act="amend">Amend…</button></div>` : ''}
         ${field('f-method', 'test.method', 'Method', 'how you will test it', 'Design, sample, measurements, analysis…', t.method, 2)}
         ${field('f-pred', 'test.prediction', 'Prediction', 'what you expect to observe', 'If the hypothesis is true, we will see…', t.prediction, 2)}
@@ -405,7 +404,7 @@
       ${commentsHTML(n.comments)}`)}
 
       <div class="section"><h3>Follows from</h3>${main}${links}
-        ${full && linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
+        ${linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>`)}
 
       ${only(reqHTML(plan, n, idx))}
 

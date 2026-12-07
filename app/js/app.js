@@ -587,7 +587,7 @@
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
     $('tabTree').onclick = () => setView('tree');
-    $('modeSimple').onclick = () => { if (!RT.mode.simple) { setMode(true); toast('Simple view: questions, hypotheses, tests and results. Nothing is deleted; Full brings the rest back.'); } };
+    $('modeSimple').onclick = () => { if (!RT.mode.simple) { setMode(true); toast('Simple view: the research questions and hypotheses only. Nothing is deleted; Full brings the rest back.'); } };
     $('modeFull').onclick = () => { if (RT.mode.simple) setMode(false); };
     $('tabCalendar').onclick = () => setView('calendar');
     $('tabStory').onclick = () => setView('story');

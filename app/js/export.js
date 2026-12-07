@@ -15,11 +15,15 @@
   };
   const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
   let FONT = '', F = {};
-  function useFont(plan) {   // the plan's tree font
+  const simple = () => !!(RT.mode && RT.mode.simple);
+  /* The hypothesis text: larger in the Simple view, where it is all a card holds. */
+  let HYP = { size: 13.5, lh: 19, lines: 4 };
+  function useFont(plan) {   // the plan's tree font, and the text sizes for the view
     FONT = M.fontOf(plan).css;
-    F = { hyp: `600 13.5px ${FONT}`, line: `12px ${FONT}`, tag: `700 11px ${MONO}`, hid: `700 12px ${MONO}`, badge: `700 10px ${FONT}` };
+    HYP = simple() ? { size: 16.5, lh: 23, lines: 6 } : { size: 13.5, lh: 19, lines: 4 };
+    F = { hyp: `600 ${HYP.size}px ${FONT}`, line: `12px ${FONT}`, tag: `700 11px ${MONO}`, hid: `700 12px ${MONO}`, badge: `700 10px ${FONT}` };
   }
-  const HEAD = 26, HYP_LH = 19, LINE_LH = 16, PAD_X = 12;
+  const HEAD = 26, LINE_LH = 16, PAD_X = 12, DOT_R = () => (simple() ? 10 : 8);
 
   let ctx = null;
   function width(text, font) {
@@ -54,7 +58,18 @@
     const inner = RT.tree.CARD_W - 4 - PAD_X * 2;
     if (it.kind === 'question') {
       const hyp = wrap(it.q.text || 'Research question not written yet', F.hyp, inner, 5);
-      return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP_LH + 10 };
+      return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP.lh + 10 };
+    }
+    if (it.kind === 'recap') {   // each result's conclusion, up to 3 lines
+      const r = M.recap(plan, it.q.id, idx), w = RT.tree.RECAP_W - 4 - PAD_X * 2;
+      const rows = r.found.map((n) => {
+        const tag = idx.tag(n.id), ind = width(tag + ' ', F.tag) + 2 + width(M.ICON[n.outcome] + ' ', `700 12px ${FONT}`) + 2;
+        const text = n.conclusion.trim() || `${M.OUTCOME_LABEL[n.outcome].toLowerCase()}, no conclusion written`;
+        return { tag, n, empty: !n.conclusion.trim(), ind, lines: wrap(text, F.line, w, 3, ind) };
+      });
+      const empty = rows.length ? null : wrap('No results yet. Each test’s conclusion will be listed here.', F.line, w, 3);
+      const h = HEAD + 8 + (empty ? empty.length * LINE_LH : rows.reduce((s, x) => s + 6 + x.lines.length * LINE_LH, -6)) + 12;
+      return { hyp: [], rows, empty, r, h };
     }
     if (it.kind === 'concl') {
       const n = it.node;
@@ -62,8 +77,9 @@
       return { hyp: [], rows: [], text, empty: !n.conclusion.trim(), h: HEAD + 8 + text.length * LINE_LH + 10 };
     }
     const n = it.node, T = (l) => idx.tag(n.id, l);
-    const hyp = wrap(n.hypothesis || '(hypothesis not written)', F.hyp, inner, 4);
+    const hyp = wrap(n.hypothesis || '(hypothesis not written)', F.hyp, inner, HYP.lines);
     const rows = [];
+    if (simple()) return { hyp, rows, h: HEAD + 10 + hyp.length * HYP.lh + 12 };   // the hypothesis only
     const row = (tag, text, color) => {
       const ind = tag ? width(tag + ' ', F.tag) + 2 : 0;
       rows.push({ tag, color, ind, lines: wrap(text, F.line, inner, 2, ind) });
@@ -76,7 +92,7 @@
     if (reqs.length) row('', 'needs ' + reqs.map((r) => (plan.nodes[r.id] ? (r.need === 'done' ? idx.tag(r.id, 'T') : `${idx.tag(r.id)} ${r.need}`) : (M.eventOf(plan, r.id).title || 'an event'))).join(', '), PAL.req);
     const sp = M.span(n);
     if (full && (sp || n.milestone)) row('', (n.milestone ? '◆ ' : '') + (sp ? RT.util.dayRange(sp) : 'milestone'), PAL.ink3);
-    const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
+    const h = HEAD + 8 + hyp.length * HYP.lh + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
     return { hyp, rows, h };
   }
 
@@ -88,6 +104,8 @@
     if (cls.includes('e-root')) { color = PAL.ink3; sw = 1.5; }
     if (cls.includes('e-link')) dash = '6 4';
     if (cls.includes('e-req')) { color = cls.includes('e-req-failed') ? PAL.refuted : PAL.req; dash = '2 4'; op = cls.includes('e-req-waiting') ? 0.75 : 1; sw = 1.6; }
+    if (cls.includes('e-recap')) { color = PAL.ink3; op = 0.8; sw = 1.4; }
+    if (simple()) sw *= 1.3;   // fewer, bolder lines
     return { color, dash, op, sw };
   }
 
@@ -144,13 +162,14 @@
       const s = edgeStyle(e.cls);
       o.push(`<path d="${e.d}" fill="none" stroke="${s.color}" stroke-width="${s.sw}" opacity="${s.op}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`);
       if (e.dot) {
-        o.push(`<circle cx="${e.dot.x}" cy="${e.dot.y}" r="8" fill="${PAL.bg}" stroke="${s.color}" stroke-width="1.6" opacity="${Math.max(s.op, 0.5)}"/>`);
+        o.push(`<circle cx="${e.dot.x}" cy="${e.dot.y}" r="${DOT_R()}" fill="${PAL.bg}" stroke="${s.color}" stroke-width="1.6" opacity="${Math.max(s.op, 0.5)}"/>`);
         o.push(`<text x="${e.dot.x}" y="${e.dot.y + 3.5}" font-size="10" font-weight="700" text-anchor="middle" fill="${s.color}" opacity="${Math.max(s.op, 0.5)}">${e.dot.icon}</text>`);
       }
     }
     // cards
     items.forEach((it, i) => {
       if (it.kind === 'concl') { o.push(conclBox(it, i, plan, idx, memo)); return; }
+      if (it.kind === 'recap') { o.push(recapBox(it, i, plan, idx)); return; }
       const n = it.node, W2 = RT.tree.CARD_W, h = it.h;
       const v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
@@ -165,12 +184,12 @@
       hx += width(id, F.hid) + 6;
       if (n && n.test.lockedAt && !RT.mode.simple) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
       if (n && n.confidence != null && !RT.mode.simple) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
-      const badge = n ? M.badge(n).toUpperCase() : 'RESEARCH QUESTION';
-      o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
-      let y = HEAD + 8;
+      const badge = n ? (simple() ? '' : M.badge(n).toUpperCase()) : 'RESEARCH QUESTION';
+      if (badge) o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
+      let y = HEAD + (n && simple() ? 10 : 8);
       for (const line of it.c.hyp) {
-        y += HYP_LH;
-        o.push(`<text x="${4 + PAD_X}" y="${y - 5}" font-size="13.5" font-weight="600" fill="${n ? PAL.ink : PAL.ink}"${v === 'abandoned' ? ' text-decoration="line-through"' : ''}>${esc(line)}</text>`);
+        y += HYP.lh;
+        o.push(`<text x="${4 + PAD_X}" y="${y - 5 - (HYP.lh - 19) / 3}" font-size="${HYP.size}" font-weight="600" fill="${n ? PAL.ink : PAL.ink}"${v === 'abandoned' ? ' text-decoration="line-through"' : ''}>${esc(line)}</text>`);
       }
       for (const r of it.c.rows) {
         y += 5;
@@ -218,6 +237,37 @@
     return o.join('\n');
   }
 
+  /* The recap at the end of a question's tree: each result and its conclusion. */
+  function recapBox(it, i, plan, idx) {
+    const W2 = RT.tree.RECAP_W, h = it.h, o = [], r = it.c.r;
+    o.push(`<g transform="translate(${it.x},${it.y})">`);
+    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="14"/></clipPath>`);
+    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${PAL.surface2}"/></g>`);
+    o.push(`<rect x="0.75" y="0.75" width="${W2 - 1.5}" height="${h - 1.5}" rx="14" fill="none" stroke="${PAL.ink3}" stroke-width="1.5"/>`);
+    const id = M.rqLabel(plan, it.q.id);
+    o.push(`<text x="12" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${PAL.ink}">${esc(id)}</text>`);
+    o.push(`<text x="${12 + width(id, F.hid) + 6}" y="17.5" font-size="12.5" font-weight="700" fill="${PAL.ink}">Recap</text>`);
+    o.push(`<text x="${W2 - 10}" y="17" font-size="11" text-anchor="end" fill="${PAL.ink2}">${r.tested} of ${r.total} tested</text>`);
+    let y = HEAD + 8;
+    if (it.c.empty) {
+      for (const line of it.c.empty) { y += LINE_LH; o.push(`<text x="${PAD_X}" y="${y - 4}" font-size="12" font-style="italic" fill="${PAL.ink3}">${esc(line)}</text>`); }
+    }
+    it.c.rows.forEach((row, k) => {
+      if (k) y += 6;
+      const c = PAL[row.n.outcome];
+      row.lines.forEach((line, j) => {
+        y += LINE_LH;
+        if (j === 0) {
+          o.push(`<text x="${PAD_X}" y="${y - 4}" font-family='${MONO}' font-size="11" font-weight="700" fill="${c}">${esc(row.tag)}</text>`);
+          o.push(`<text x="${PAD_X + width(row.tag + ' ', F.tag) + 2}" y="${y - 4}" font-size="12" font-weight="700" fill="${c}">${M.ICON[row.n.outcome]}</text>`);
+        }
+        o.push(`<text x="${PAD_X + (j === 0 ? row.ind : 0)}" y="${y - 4}" font-size="12"${row.empty ? ' font-style="italic"' : ''} fill="${row.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
+      });
+    });
+    o.push('</g>');
+    return o.join('\n');
+  }
+
   async function png(plan) {
     const { svg, w, h } = build(plan);
     const scale = Math.min(2, 16000 / Math.max(w, h));
@@ -235,5 +285,5 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  RT.exporter = { svg: (plan) => build(plan).svg, png, layout, edgeStyle, PAL, HEAD, HYP_LH, LINE_LH, PAD_X };
+  RT.exporter = { svg: (plan) => build(plan).svg, png, layout, edgeStyle, PAL, HEAD, LINE_LH, PAD_X, hyp: () => HYP, dotR: DOT_R, simple };
 })(window.RT);

@@ -122,6 +122,33 @@ main { flex: 1; min-height: 0; display: flex; }
 .edge-dot { fill: var(--surface); stroke: var(--b); stroke-width: 1.6; }
 .edge-ico { fill: var(--b); font: 700 10px var(--font); text-anchor: middle; dominant-baseline: central; }
 .e-off.edge-dot, .e-off.edge-ico { opacity: .45; stroke-dasharray: none; }
+.e-recap { --b: var(--ink-3); stroke-width: 1.4; opacity: .7; }
+
+/* The recap at the end of each question's tree (Full view) */
+.card.recap { width: 300px; --st: var(--ink); --st-bg: var(--surface-2); border: 1.5px solid var(--ink-3); border-radius: 14px; }
+.card.recap .card-head { border-radius: 12px 12px 0 0; }
+.recap-t { font-weight: 700; font-size: 12.5px; }
+.card.recap .badge { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--ink-2); }
+.recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.recap-list li { font-size: 12.5px; line-height: 1.35; padding-left: 2px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.recap-list .rc-o { color: var(--b); margin-right: 5px; }
+.recap-list .b-supported { --b: var(--supported); }
+.recap-list .b-refuted { --b: var(--refuted); }
+.recap-list .b-inconclusive { --b: var(--inconclusive); }
+.recap-list .tag { color: var(--b); }
+
+/* Simple view: questions and hypotheses only, so larger and airier */
+.simple .card .card-hyp { font-size: 16.5px; line-height: 1.4; -webkit-line-clamp: 6; }
+.simple .card .card-body { padding: 10px 12px 12px; }
+.simple .card .card-head { padding: 6px 10px 6px 12px; }
+.simple .card .hid { font-size: 13px; }
+.simple .card .collapse-btn { margin-left: auto; }
+.simple .edge { stroke-width: 2.6; }
+.simple .e-root { stroke-width: 2; }
+.simple .e-pending { stroke-width: 2.2; }
+.simple .e-off { stroke-width: 1.8; }
+.simple .edge-dot { stroke-width: 2; }
+.simple .edge-ico { font-size: 11px; }
 
 .level {
   position: absolute; width: 250px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;

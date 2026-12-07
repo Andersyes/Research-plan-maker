@@ -12,6 +12,12 @@
   /* A conclusion box: narrower than a card, in its own band between two
    * levels, nearer its hypothesis than the next level is. */
   const CONC_W = 200, GAP_C = 40, GAP_C_ROW = 34;
+  /* The recap at the end of each question's tree (Full view): wider, in a
+   * column of its own after the last level, with a bracket over its tree. */
+  const RECAP_W = 300, BRACKET = 22;
+  /* Simple view: fewer lines per card, so more room between them. */
+  const GAP_Y_SIMPLE = 24, GAP_SIDE_SIMPLE = 32;
+  const simple = () => !!(RT.mode && RT.mode.simple);
   const BRANCH_TEXT = { supported: 'If supported', refuted: 'If refuted', inconclusive: 'If inconclusive' };
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -63,7 +69,7 @@
       items.push(it); parent.children.push(it);
       // its conclusion as a box of its own: the follow-ups then leave from it
       let from = it;
-      if (n.conclusionBox) {
+      if (n.conclusionBox && !simple()) {
         from = { key: n.id + ':c', kind: 'concl', node: n, depth: it.depth, slot: 2 * it.depth + 1, w: CONC_W, children: [], parent: it };
         items.push(from); it.children.push(from);
       }
@@ -83,6 +89,7 @@
       items.push(q); top.children.push(q);
       const roots = idx.rootsOf(question.id);
       roots.forEach((r) => make(r, q));
+      if (roots.length && !simple()) items.push({ key: question.id + ':recap', kind: 'recap', q: question, top: q, w: RECAP_W, depth: -2, children: [], parent: null });
       if (stubs || !roots.length) {
         const add = { key: question.id + ':root', kind: 'stub', parentId: null, branch: null, rq: question.id, first: !roots.length, depth: 1, children: [], parent: q };
         items.push(add); q.children.push(add);
@@ -131,6 +138,18 @@
       }
       return b;
     }
+    if (it.kind === 'recap') {   // what the question's tree found: its results' conclusions
+      const r = RT.model.recap(plan, it.q.id, idx), M = RT.model;
+      const d = document.createElement('div');
+      d.className = 'card recap' + (sel === it.q.id ? ' selected' : '');
+      d.dataset.id = it.q.id; d.tabIndex = 0;
+      d.title = 'Made from the conclusions of this tree: write them in each hypothesis';
+      d.innerHTML = `<div class="card-head"><span class="hid">${M.rqLabel(plan, it.q.id)}</span><span class="recap-t">Recap</span><span class="badge">${r.tested} of ${r.total} tested</span></div>
+        <div class="card-body">${r.found.length
+          ? `<ul class="recap-list">${r.found.map((n) => `<li class="b-${n.outcome}"><span class="tag">${idx.tag(n.id)}</span><b class="rc-o">${M.ICON[n.outcome]}</b>${n.conclusion.trim() ? esc(n.conclusion) : `<span class="placeholder">${M.OUTCOME_LABEL[n.outcome].toLowerCase()}, no conclusion written</span>`}</li>`).join('')}</ul>`
+          : '<div class="placeholder">No results yet. Each test’s conclusion will be listed here.</div>'}</div>`;
+      return d;
+    }
     if (it.kind === 'concl') {
       const n = it.node, o = n.outcome;
       const d = document.createElement('div');
@@ -167,6 +186,11 @@
     const also = n.links.length
       ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">${idx.tag(l.from)} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
       : '';
+    if (!full) {   // Simple: the hypothesis and where it sits, nothing else
+      d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${coll}</div>
+        <div class="card-body"><div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div></div>`;
+      return d;
+    }
     d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${full && n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${full ? cmt(openCount(n.comments)) : ''}${warn}${plots ? `<span class="plots" title="${plots} plot${plots > 1 ? 's' : ''} in the evidence">📈${plots > 1 ? plots : ''}</span>` : ''}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
@@ -203,7 +227,7 @@
   function place(root, items, dir, extra) {
     dir = dir || 'lr'; extra = extra || 0;
     const vert = vertical(dir), rev = dir === 'rl' || dir === 'bt';
-    const gap = vert ? GAP_SIDE : GAP_Y;
+    const gap = simple() ? (vert ? GAP_SIDE_SIMPLE : GAP_Y_SIMPLE) : (vert ? GAP_SIDE : GAP_Y);
     for (const it of items) {
       const w = it.w || CARD_W;
       it.us = vert ? it.h : w;        // size along the flow
@@ -225,13 +249,34 @@
       lastGap = slotSize[sl + 1] != null && sl % 2 === 0 ? (vert ? GAP_C_ROW : GAP_C) : (vert ? GAP_ROW : GAP_X);
       u += slotSize[sl] + lastGap;
     }
-    const uEnd = Math.max(0, u - lastGap) + LOOP;
     let vEnd = 0;
     for (const it of items) {
       if (it.depth < 0) continue;
       it.u = U[it.slot];
       vEnd = Math.max(vEnd, it.v + it.cs);
     }
+    // recaps: one column after the last level, each centred on its tree,
+    // pushed along when a tall one would run into the next
+    let uLast = Math.max(0, u - lastGap), recap = null;
+    const recaps = items.filter((it) => it.kind === 'recap');
+    if (recaps.length) {
+      const ur = uLast + (vert ? GAP_ROW : GAP_X) + BRACKET;
+      let end = -Infinity, us = 0;
+      for (const rc of recaps) {
+        let a = Infinity, b = -Infinity;
+        const walk = (it) => { a = Math.min(a, it.v); b = Math.max(b, it.v + it.cs); it.children.forEach(walk); };
+        walk(rc.top);
+        rc.span = [a, b];
+        rc.u = ur;
+        rc.v = Math.max((a + b) / 2 - rc.cs / 2, end + gap, 0);
+        end = rc.v + rc.cs;
+        vEnd = Math.max(vEnd, end);
+        us = Math.max(us, rc.us);
+      }
+      recap = { u: ur, us };
+      uLast = ur + us;
+    }
+    const uEnd = uLast + LOOP;
     const ox = vert ? PAD + GUTTER : PAD, oy = extra + (vert ? TOP_V : TOP);
     const pt = (pu, pv) => {
       const a = rev ? uEnd - pu : pu;
@@ -246,11 +291,12 @@
       const b = box(it.u, it.v, it.us, it.cs);
       it.x = b.x; it.y = b.y;
     }
+    for (const rc of recaps) { const b = box(rc.u, rc.v, rc.us, rc.cs); rc.x = b.x; rc.y = b.y; }
     const bands = [];
     for (let sl = 0; sl < slotSize.length; sl += 2) bands.push(Object.assign({ depth: sl / 2 }, box(U[sl] || 0, 0, slotSize[sl] || 0, vEnd)));
     const w = vert ? ox + vEnd + PAD : ox + uEnd + PAD;
     const h = vert ? oy + uEnd + PAD : oy + vEnd + PAD;
-    return { w, h, dir, bands, pt };
+    return { w, h, dir, bands, pt, recap: recap && box(recap.u, 0, recap.us, vEnd) };
   }
 
   function render() {
@@ -320,8 +366,9 @@
       segs.push(['L', [u2, v2]]);
       push(segs, `e-${b} e-${edgeState(p.node, b)}`, p, it, [u2 - 14, v2, RT.model.ICON[b]]);
     }
-    // extra parents: dashed, from wherever that parent sits (skipped while hidden)
-    for (const it of items) {
+    // extra parents: dashed, from wherever that parent sits (skipped while
+    // hidden, and in the Simple view)
+    for (const it of simple() ? [] : items) {
       if (it.kind !== 'node' || !it.node.links.length) continue;
       it.node.links.forEach((l, i) => {
         const p = byKey[l.from];
@@ -337,6 +384,13 @@
           push([['M', [u1, v1]], ['C', [o, v1], [o, v2], [ue + 22, v2]], ['L', [ue, v2]]], cls, p, null, [ue + 14, v2, icon], true);
         }
       });
+    }
+    // recaps: a bracket over the question's tree, then to the recap
+    for (const it of items) {
+      if (it.kind !== 'recap') continue;
+      const [a, b] = it.span, ub = it.u - BRACKET, m = (a + b) / 2, vr = it.v + it.cs / 2, k = Math.min(8, BRACKET / 2);
+      push([['M', [ub - k, a]], ['L', [ub, a]], ['L', [ub, b]], ['L', [ub - k, b]]], 'e-recap', it, null, null, true);
+      push([['M', [ub, m]], ['C', [ub + BRACKET / 2, m], [ub + BRACKET / 2, vr], [it.u, vr]]], 'e-recap', it, null, null, true);
     }
     // requirements: dotted, from the hypothesis that must come first
     for (const it of RT.mode.simple ? [] : items) {   // not in Simple
@@ -366,7 +420,7 @@
     for (const e of edgeList(plan, items, size)) {
       svg('path', { d: e.d, class: 'edge ' + e.cls }, s);
       if (e.dot) {
-        svg('circle', { cx: e.dot.x, cy: e.dot.y, r: 8, class: 'edge-dot ' + e.cls }, s);
+        svg('circle', { cx: e.dot.x, cy: e.dot.y, r: simple() ? 10 : 8, class: 'edge-dot ' + e.cls }, s);
         svg('text', { x: e.dot.x, y: e.dot.y + 0.5, class: 'edge-ico ' + e.cls }, s).textContent = e.dot.icon;
       }
     }
@@ -503,10 +557,16 @@
     const out = [Object.assign(at(0), { text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null })];
     for (let d = 1; d < size.bands.length; d++) {
       const l = lv[d];
-      if (l) out.push(Object.assign(at(d), { text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
+      if (l && simple()) out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // no results in Simple
+      else if (l) out.push(Object.assign(at(d), { text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
+    }
+    if (size.recap) {
+      const b = size.recap;
+      out.push(Object.assign(v ? { x: PAD, y: size.dir === 'bt' ? b.y + b.h - LEVEL_H : b.y + 2, w: GUTTER - 20 } : { x: b.x, y: b.y - (TOP - 14), w: RECAP_W },
+        { text: plan.questions.length > 1 ? 'Recaps' : 'Recap', done: false, pct: null }));
     }
     return out;
   }
 
-  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, CONC_W, TOP, LEVEL_H };
+  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
 })(window.RT);
