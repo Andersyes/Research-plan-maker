@@ -1,6 +1,6 @@
 [package]
 name = "research-tree"
-version = "0.4.0"
+version = "0.5.0"
 description = "Plan and follow research as a tree of hypotheses"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Andersyes/Research-plan-maker"
