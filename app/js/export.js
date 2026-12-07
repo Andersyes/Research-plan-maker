@@ -60,12 +60,12 @@
       const hyp = wrap(it.q.text || 'Research question not written yet', F.hyp, inner, 5);
       return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP.lh + 10 };
     }
-    if (it.kind === 'recap') {   // each result's conclusion, up to 3 lines
+    if (it.kind === 'recap') {   // each result's conclusion, in full
       const r = M.recap(plan, it.q.id, idx), w = RT.tree.RECAP_W - 4 - PAD_X * 2;
       const rows = r.found.map((n) => {
         const tag = idx.tag(n.id), ind = width(tag + ' ', F.tag) + 2 + width(M.ICON[n.outcome] + ' ', `700 12px ${FONT}`) + 2;
         const text = n.conclusion.trim() || `${M.OUTCOME_LABEL[n.outcome].toLowerCase()}, no conclusion written`;
-        return { tag, n, empty: !n.conclusion.trim(), ind, lines: wrap(text, F.line, w, 3, ind) };
+        return { tag, n, empty: !n.conclusion.trim(), ind, lines: wrap(text, F.line, w, Infinity, ind) };
       });
       const empty = rows.length ? null : wrap('No results yet. Each test’s conclusion will be listed here.', F.line, w, 3);
       const h = HEAD + 8 + (empty ? empty.length * LINE_LH : rows.reduce((s, x) => s + 6 + x.lines.length * LINE_LH, -6)) + 12;

@@ -130,7 +130,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .recap-t { font-weight: 700; font-size: 12.5px; }
 .card.recap .badge { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--ink-2); }
 .recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.recap-list li { font-size: 12.5px; line-height: 1.35; padding-left: 2px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.recap-list li { font-size: 12.5px; line-height: 1.35; padding-left: 2px; white-space: pre-line; overflow-wrap: anywhere; }   /* the whole conclusion */
 .recap-list .rc-o { color: var(--b); margin-right: 5px; }
 .recap-list .b-supported { --b: var(--supported); }
 .recap-list .b-refuted { --b: var(--refuted); }
