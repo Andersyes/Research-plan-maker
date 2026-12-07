@@ -250,7 +250,7 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
       const simple = X.simple(), HY = X.hyp();
       const head = n
         ? run(idx.tag(n.id), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
-          + (simple ? '' : run('   ' + M.badge(n).toUpperCase(), { size: pt(9.5), bold: true, color: st, alpha: a, spc: 40 }))
+          + run('   ' + M.badge(n).toUpperCase(), { size: pt(9.5), bold: true, color: st, alpha: a, spc: 40 })
           + (n.confidence != null && !simple ? run('   ' + n.confidence + '%', { size: pt(10), bold: true, color: PAL.ink2, alpha: a }) : '')
           + (n.test.lockedAt && !simple ? run('   locked', { size: pt(9.5), color: PAL.ink3, alpha: a }) : '')
         : run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: st, font: mono }) + run('   RESEARCH QUESTION', { size: pt(9.5), bold: true, color: st, spc: 40 });

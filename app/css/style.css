@@ -142,7 +142,6 @@ main { flex: 1; min-height: 0; display: flex; }
 .simple .card .card-body { padding: 10px 12px 12px; }
 .simple .card .card-head { padding: 6px 10px 6px 12px; }
 .simple .card .hid { font-size: 13px; }
-.simple .card .collapse-btn { margin-left: auto; }
 .simple .edge { stroke-width: 2.6; }
 .simple .e-root { stroke-width: 2; }
 .simple .e-pending { stroke-width: 2.2; }

@@ -186,8 +186,8 @@
     const also = n.links.length
       ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">${idx.tag(l.from)} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
       : '';
-    if (!full) {   // Simple: the hypothesis and where it sits, nothing else
-      d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${coll}</div>
+    if (!full) {   // Simple: the hypothesis, its status or outcome, and where it sits
+      d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span><span class="badge">${RT.model.badge(n)}</span>${coll}</div>
         <div class="card-body"><div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div></div>`;
       return d;
     }

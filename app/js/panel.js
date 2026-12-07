@@ -191,7 +191,7 @@
         <li>The path your results actually took becomes the <b>research story</b>. <b>History</b> compares the plan with what happened.</li>
         <li>For a lighter view while framing the plan, switch to <b>Simple</b> at the top.</li>`
         : `<li>Each outcome of a test opens a branch for the next hypothesis: what you would look at next if it is supported, or refuted.</li>
-        <li>This is the <b>Simple</b> view: the questions and the hypotheses only, to frame what matters most. <b>Full</b>, at the top, adds the tests, results, conclusions and recaps, the calendar, requirements, plots, comments and History. Nothing is deleted when you switch.</li>`}
+        <li>This is the <b>Simple</b> view: the questions and the hypotheses, with their status and outcome, to frame what matters most. <b>Full</b>, at the top, adds the tests, conclusions and recaps, the calendar, requirements, plots, comments and History. Nothing is deleted when you switch.</li>`}
       </ol></div>
     </div>`;
   }
@@ -348,11 +348,11 @@
 
     const desc = M.descendants(plan, n.id).length;
     const inCal = h.getView() === 'calendar';
-    const full = !RT.mode.simple;   // Simple: the hypothesis and what follows from it, nothing else
+    const full = !RT.mode.simple;   // Simple: the hypothesis, its status and outcome, and what follows from it
     const only = (html) => (full ? html : '');
 
     return `<div class="panel-inner st-${M.visual(n)}">
-      <div class="p-head"><span class="p-id">${tag('H')}</span>${only(`<span class="p-badge">${M.badge(n)}</span>`)}</div>
+      <div class="p-head"><span class="p-id">${tag('H')}</span><span class="p-badge">${M.badge(n)}</span></div>
       <nav class="crumbs">${crumbs.join(' ')}</nav>
       ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
       ${only(confHTML)}
@@ -373,7 +373,7 @@
         ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
           <span class="hint">Freezes the test, prediction and confidence with today's date, before you run it.</span></div>` : ''}
         ${amends}`)}
-      </div>
+      </div>`)}
 
       <div class="section"><h3>Status</h3><div class="chips">
         ${M.STATUSES.map((s) => chip('status', s, M.STATUS_LABEL[s], n.status === s, s)).join('')}
@@ -386,7 +386,7 @@
       ${n.outcome && n.concludedAt ? `<p class="hint">Outcome recorded ${esc(D(n.concludedAt, true))}</p>` : ''}
       </div>
 
-      <div class="section"><h3><span class="tag">${tag('C')}</span>Conclusion</h3>
+      ${only(`<div class="section"><h3><span class="tag">${tag('C')}</span>Conclusion</h3>
         <textarea id="f-concl" data-bind="conclusion" rows="3" placeholder="What did you learn? What does it mean for the research question?">${esc(n.conclusion)}</textarea>
         <div class="cbox-row">${n.conclusionBox
           ? `<button type="button" data-act="cbox-off">Remove the box from the tree</button><span class="hint">The tree shows this conclusion as a box between ${tag('H')} and its follow-ups.</span>`

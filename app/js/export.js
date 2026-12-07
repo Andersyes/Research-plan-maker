@@ -184,7 +184,7 @@
       hx += width(id, F.hid) + 6;
       if (n && n.test.lockedAt && !RT.mode.simple) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
       if (n && n.confidence != null && !RT.mode.simple) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
-      const badge = n ? (simple() ? '' : M.badge(n).toUpperCase()) : 'RESEARCH QUESTION';
+      const badge = n ? M.badge(n).toUpperCase() : 'RESEARCH QUESTION';
       if (badge) o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
       let y = HEAD + (n && simple() ? 10 : 8);
       for (const line of it.c.hyp) {
