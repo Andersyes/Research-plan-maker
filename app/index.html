@@ -35,6 +35,7 @@
       </div>
       <div class="group seg" role="tablist">
         <button type="button" id="tabTree" role="tab" class="on">Tree</button>
+        <button type="button" id="tabCalendar" role="tab">Calendar</button>
         <button type="button" id="tabStory" role="tab">Research story</button>
         <button type="button" id="tabHistory" role="tab">History</button>
       </div>
@@ -77,15 +78,26 @@
           <p>New here? <button type="button" data-act="example">Open the example plan</button></p>
         </div>
       </div>
-      <div id="panelResize" class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the side panel" title="Drag to resize the panel (double-click: default width)"></div>
-      <aside id="panel" class="panel" aria-label="Details">
-        <div class="panel-bar">
-          <button type="button" id="panelSmaller" class="icon" title="Smaller text in the panel" aria-label="Smaller text">A−</button>
-          <button type="button" id="panelZoom" class="zoom-pct" title="Text size of the panel: click for 100%">100%</button>
-          <button type="button" id="panelBigger" class="icon" title="Larger text in the panel" aria-label="Larger text">A+</button>
+    </section>
+
+    <section id="calendarView" class="view" hidden>
+      <div class="cal">
+        <div class="cal-tools">
+          <div class="seg" role="tablist" aria-label="Calendar view">
+            <button type="button" id="calMonth" role="tab">Month</button>
+            <button type="button" id="calTimeline" role="tab">Timeline</button>
+          </div>
+          <button type="button" id="calPrev" class="icon" aria-label="Earlier">‹</button>
+          <button type="button" id="calToday">Today</button>
+          <button type="button" id="calNext" class="icon" aria-label="Later">›</button>
+          <span id="calTitle" class="cal-title"></span>
+          <span class="spacer"></span>
+          <span id="calScale" class="seg" role="group" aria-label="Timeline scale"></span>
+          <button type="button" id="calAdd" class="primary" title="Add a task, a talk, a writing session, a deadline…">+ Event</button>
         </div>
-        <div id="panelBody"></div>
-      </aside>
+        <div id="calBody" class="cal-body"></div>
+        <div id="calUndated" class="cal-undated"></div>
+      </div>
     </section>
 
     <section id="storyView" class="view" hidden>
@@ -106,6 +118,15 @@
         <article id="history" class="story history"></article>
       </div>
     </section>
+    <div id="panelResize" class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the side panel" title="Drag to resize the panel (double-click: default width)"></div>
+    <aside id="panel" class="panel" aria-label="Details">
+        <div class="panel-bar">
+          <button type="button" id="panelSmaller" class="icon" title="Smaller text in the panel" aria-label="Smaller text">A−</button>
+          <button type="button" id="panelZoom" class="zoom-pct" title="Text size of the panel: click for 100%">100%</button>
+          <button type="button" id="panelBigger" class="icon" title="Larger text in the panel" aria-label="Larger text">A+</button>
+        </div>
+        <div id="panelBody"></div>
+    </aside>
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
@@ -117,6 +138,7 @@
   <script src="js/files.js"></script>
   <script src="js/tree.js"></script>
   <script src="js/panel.js"></script>
+  <script src="js/calendar.js"></script>
   <script src="js/story.js"></script>
   <script src="js/history.js"></script>
   <script src="js/export.js"></script>

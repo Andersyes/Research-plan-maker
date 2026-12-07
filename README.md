@@ -7,6 +7,7 @@ A tool for planning and following a research project as a tree of hypotheses.
 - When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C). The conclusion can also be drawn as a **box of its own** between the hypothesis and the next ones, so they clearly follow from what the test showed.
 - The path your results actually took is written out as the **research story**: what you learned, how you got there, what is open now. It can be copied or downloaded as Markdown, or printed to PDF.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
+- The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them.
 
 ## Running it
 
@@ -95,6 +96,14 @@ npm run desktop
 | Lock a prediction before the test | **🔒 Lock prediction**: the test, prediction, criteria and confidence are frozen with the date. **Amend…** unlocks them, and the reason and old prediction are kept |
 | Record a result | **Outcome**: supported, refuted or inconclusive |
 | Say a hypothesis also follows from another result | **Follows from** → pick the hypothesis and the outcome → **Add**. Drawn as a dashed line |
+| Change which outcome a hypothesis follows | **Follows from** → the menu after its parent: if supported, if refuted or if inconclusive |
+| Say a hypothesis needs something first | **Requirements** → pick a test, a hypothesis or an event and what it needs (done, supported, refuted) → **Add**. Drawn as a dotted purple line; the card shows ⚠ if it runs before its requirement is met |
+| Attach a plot | **Evidence** → **+ Add a plot**, or drop or paste an image on the Evidence section. Click the thumbnail to see it large |
+| Plan when a test runs | **When**: a start and an end date. **◆ Milestone** puts it in the calendar as a milestone |
+| See the calendar | **Calendar** → **Month** or **Timeline** (days, weeks or months). Drag a bar to move it, its ends to change its dates; click an undated item to schedule it |
+| Add a task, a presentation, a writing session… | **Calendar** → **+ Event**, or double-click a day in the month. An event has a kind, dates, notes, requirements, and can be a milestone |
+| Copy part of the tree | Select a hypothesis and ⌘C (copies it with its follow-ups) or ⌘X; select where it goes and ⌘V. On a hypothesis you pick the branch, on an RQ it becomes a first-level hypothesis, with nothing selected it goes to a new or existing question. The buttons in the panel do the same |
+| Copy a whole research question | **Copy the tree** in the question's panel, then ⌘V |
 | Comment | **Comments**, on a hypothesis or on the whole plan. Comments are signed with your name and can be resolved |
 | Take a snapshot of the plan | **History** → name it → **Take a snapshot** |
 | Compare the plan with what happened | **History** → pick a snapshot |
@@ -118,6 +127,18 @@ IDs follow the path through the tree, so you can tell where a hypothesis sits fr
 - With several research questions, each is numbered from H1, and the hypotheses of the second question and after carry its number: `Q2·H1`, `Q2·H1.2`, `Q2·T1.2`. The first question's hypotheses stay `H1`, `H1.2`.
 
 IDs are computed, not stored, so they stay right when you add or delete hypotheses. A hypothesis with several parents is numbered from its first one (its main parent); the others are listed on the card ("also after H2 ✗").
+
+### Calendar and timeline
+
+Give a test a start and end date (**When**, in its panel) and it shows in the **Calendar** tab. Other things the plan depends on, such as an ethics form, a conference talk or a chapter to write, are **events**, added with **+ Event**. **Month** lays them out on a month grid; **Timeline** puts one row per item, in the order of the tree, with the tree's links and the requirements drawn as arrows between the bars, and a line for today, so you can see where you are and what waits on what. Overdue items (past their end and not done) are outlined in red. Items without dates are listed under the calendar: click one to give it dates. Tests and events marked **◆ Milestone** are drawn as diamonds.
+
+### Requirements
+
+A hypothesis or an event can **require** something else first: that a test is done, that a hypothesis is supported or refuted, or that an event is done. Unlike **Follows from**, a requirement does not change where the hypothesis sits in the tree. Requirements show as "needs …" on the card and as dotted purple lines in the tree and the timeline. If the hypothesis is running or done while a requirement is not met, the card shows ⚠; if the requirement can no longer be met (the hypothesis it needs supported was refuted), the line turns red and the card shows ⚠ too.
+
+### Copy and paste
+
+⌘C on a hypothesis copies it with all its follow-ups (and their conclusions, requirements, plots and dates); **Copy the tree** in a research question's panel copies the whole question. Paste with ⌘V on a hypothesis (you choose the branch), on a research question, or with nothing selected (a new research question). The copy gets new IDs; links and requirements inside the copied part point to the copies, those to the rest of the plan are kept. You can paste into another plan: the clip goes through the system clipboard as JSON.
 
 ### Parallel research questions
 
@@ -149,16 +170,16 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 **PPTX** gives one 16:9 PowerPoint slide drawn with editable shapes: each card is a box with its text, joined to its parent by a connector, so you can move cards, edit text or restyle them in PowerPoint, Keynote or Google Slides. The tree is scaled to fit the slide; a large tree gets small, so for a long thesis plan you may want to hide branches (**−**) before exporting.
 
-**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. All three use the light colours, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
+**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. Cards show their dates, ◆ milestones and requirements; the plots are in the research story and the shared page. All three use the light colours, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
 
 ## File format
 
-A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Files from versions 1 and 2 open without changes (their one `question` becomes the first of `questions`). A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
+A plan is one JSON file (`"format": "research-tree"`, `"version": 4`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 3 open without changes (their one `question` becomes the first of `questions`). A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
 
 ```jsonc
 {
   "format": "research-tree",
-  "version": 3,
+  "version": 4,
   "title": "…",
   "questions": [ { "id": "q1", "text": "…" }, { "id": "q-k3x0", "text": "…" } ],  // studied in parallel
   "context": "…",
@@ -169,6 +190,10 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, wi
   "comments": [ { "id": "…", "author": "…", "at": "…", "text": "…", "resolved": false } ],  // on the whole plan
   "snapshots": [ { "id": "…", "name": "Thesis proposal", "at": "…",
                    "data": { "title": "…", "questions": [ … ], "context": "…", "nodes": { … } } } ],
+  "events": [ { "id": "e-k3x1", "kind": "task | writing | presentation | meeting | deadline | other",
+                "title": "…", "start": "2026-10-01", "end": "2026-10-03",   // YYYY-MM-DD, or ""
+                "done": false, "milestone": false, "notes": "…",
+                "requires": [ … ] } ],   // as for a hypothesis
   "nodes": {
     "h3-k2x9": {
       "id": "h3-k2x9",
@@ -182,20 +207,24 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 3`), UTF-8, wi
       "test": {
         "method": "…", "prediction": "…",
         "supportedIf": "…", "refutedIf": "…", "estimate": "…",
+        "start": "2026-09-10", "end": "2026-09-23",   // when the test runs: YYYY-MM-DD, or ""
         "lockedAt": "2026-09-10T09:05:00.000Z",   // null until locked
         "amendments": [ { "at": "…", "reason": "…", "previous": { … } } ]
       },
       "status": "planned | running | done | abandoned",
       "outcome": "supported | refuted | inconclusive | null",
       "conclusion": "…", "concludedAt": "…",
-      "evidence": [ { "label": "…", "url": "link, DOI or file path" } ],
+      "evidence": [ { "label": "…", "url": "link, DOI or file path", "image": "img-…" } ],  // image: a plot in assets
+      "requires": [ { "id": "h1-a8f0", "need": "done | supported | refuted" } ],  // a hypothesis or an event
+      "milestone": false,       // shown as a milestone in the calendar
       "notes": "…",
       "comments": [ … ],
       "collapsed": false,
       "conclusionBox": false,   // the conclusion drawn as a box between this hypothesis and its follow-ups
       "createdAt": "…"
     }
-  }
+  },
+  "assets": { "img-k3x2": "data:image/png;base64,…" }   // plots, by id
 }
 ```
 
@@ -209,17 +238,18 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | --- | --- |
 | `app/index.html` | The page |
 | `app/css/style.css` | Styles, light and dark, print |
-| `app/js/model.js` | Data model: IDs, outcomes, parents and links, path state, comments, snapshots and comparison, loading and repairing files |
+| `app/js/model.js` | Data model: IDs, outcomes, parents and links, requirements, events, plots, copy and paste, path state, comments, snapshots and comparison, loading and repairing files |
 | `app/js/tree.js` | Tree view: layout, edges, pan and zoom |
 | `app/js/panel.js` | Side panel editor, its text size and width |
 | `app/js/story.js` | Research story, as HTML and Markdown |
 | `app/js/history.js` | Snapshots and the comparison with now |
+| `app/js/calendar.js` | The calendar: month grid and timeline, dragging dates, events |
 | `app/js/export.js` | The tree as SVG and PNG |
 | `app/js/pptx.js` | The tree as a PowerPoint slide with editable shapes (writes the .pptx itself, no library) |
 | `app/js/files.js` | Open, safe save, remember the file, notice outside changes: desktop, Chrome/Edge, other browsers |
 | `app/js/store.js` | What is kept on this computer: the draft, the open file, saved versions (IndexedDB) |
 | `app/js/share.js` | The shared page: one `.html` file with the tree, the story and the plan |
-| `app/js/ui.js` | Dialogs and the commenter's name |
+| `app/js/ui.js` | Dialogs, menus, the image viewer, reading images, and the commenter's name |
 | `app/js/example.js` | The example plan |
 | `app/js/app.js` | State, undo, drafts, saving and Autosave, opening files and drops, shortcuts |
 | `src-tauri/` | The desktop app: window, dialogs and file access (`tauri.conf.json`, `capabilities/default.json`) |

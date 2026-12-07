@@ -21,7 +21,8 @@
 
   const S = {
     plan: null,
-    sel: null,                                          // null, a research question id or a node id
+    sel: null,                                          // null, a research question, node or event id
+    clip: null,                                         // the last copied hypotheses (when the clipboard can't be read)
     file: { name: null, handle: null, lastModified: null },
     saved: '',                                          // snapshot at the last save/open
     past: [], present: '', future: [],                  // undo history (JSON snapshots)
@@ -34,6 +35,7 @@
     autosavePaused: null,                               // why, when paused
     needsPermission: false,                             // Chrome/Edge after a reload: Save asks again
   };
+  const storedAssets = new Set(); // plots already kept on this computer with the draft
   let typingTimer = null, renderQueued = false, autosaveTimer = null, lastAutoBackup = 0, draftWarned = false;
   let autosaveOn = (() => { try { return localStorage.getItem(AUTOSAVE_KEY) !== 'off'; } catch (e) { return true; } })();
 
@@ -66,6 +68,12 @@
 
   /* The draft: kept in the app's storage on this computer after every change. */
   function persistDraft() {
+    // plots are kept apart, once each, so the draft itself stays small
+    for (const id of M.assetIds(S.plan)) {
+      if (storedAssets.has(id) || !M.asset(id)) continue;
+      storedAssets.add(id);
+      RT.store.put('kv', 'asset:' + id, M.asset(id));
+    }
     const d = { plan: S.present, name: S.file.name, lastModified: num(S.file.lastModified), saved: S.present === S.saved, at: Date.now() };
     RT.store.put('kv', 'draft', d).then((ok) => {
       if (ok) { try { localStorage.removeItem(LEGACY_DRAFT); } catch (e) { /* ignore */ } return; }
@@ -86,7 +94,7 @@
 
   function restore() {
     S.plan = JSON.parse(S.present);
-    if (S.sel && !S.plan.nodes[S.sel] && !M.question(S.plan, S.sel)) S.sel = null;
+    if (S.sel && !S.plan.nodes[S.sel] && !M.question(S.plan, S.sel) && !M.eventOf(S.plan, S.sel)) S.sel = null;
     persistDraft();
     scheduleAutosave();
     RT.panel.render();
@@ -126,6 +134,7 @@
         if (S.fitNext) { S.fitNext = false; RT.tree.fit(); }
         if (S.reveal) { RT.tree.ensureVisible(S.reveal); S.reveal = null; }
       }
+      if (S.view === 'calendar') RT.calendar.render();
       if (S.view === 'story') RT.story.render();
       if (S.view === 'history') RT.history.render();
       $('emptyHint').hidden = Object.keys(S.plan.nodes).length > 0 || S.plan.questions.length > 1 || !!S.plan.questions[0].text.trim();
@@ -242,6 +251,69 @@
     if (!S.plan.nodes[id]) return;
     select(id);
     RT.panel.focusConclusion();
+  }
+
+  /* ---------- copy and paste ---------- */
+  const clipName = (c) => {
+    const n = Object.keys(c.nodes).length;
+    return c.question ? `the research question and its ${n} hypothes${n === 1 ? 'is' : 'es'}` : `${n} hypothes${n === 1 ? 'is' : 'es'}`;
+  };
+
+  /* Copy (or cut) a hypothesis with what follows it, or a research question
+   * with its tree. Returns the clip's text for the clipboard. */
+  function clip(mode, id, clipboardEvent) {
+    const c = M.copyClip(S.plan, id);
+    if (!c) return null;
+    const text = JSON.stringify(c);
+    S.clip = c;
+    if (clipboardEvent) clipboardEvent.clipboardData.setData('text/plain', text);
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => { /* S.clip is enough here */ });
+    const what = M.question(S.plan, id) ? M.rqLabel(S.plan, id) : M.index(S.plan).tag(id);
+    if (mode === 'cut' && S.plan.nodes[id]) {
+      M.removeNode(S.plan, id);
+      S.sel = null;
+      change();
+      RT.panel.render();
+      toast(`Cut ${what} (${clipName(c)}). Select where it goes and press ⌘V.`);
+    } else toast(`Copied ${what} (${clipName(c)}). Select where it goes and press ⌘V.`);
+    return text;
+  }
+
+  async function readClipboard() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) { const c = M.readClip(await navigator.clipboard.readText()); if (c) return c; }
+    } catch (e) { /* not allowed: use the last copy */ }
+    return S.clip;
+  }
+
+  /* Paste where the selection says: under a hypothesis (on a branch picked
+   * in a menu), under a research question, or as a new question. */
+  async function paste(anchor, c) {
+    c = c || await readClipboard();
+    if (!c) { toast('Nothing to paste: copy a hypothesis or a research question first (⌘C).'); return; }
+    const plan = S.plan, idx = M.index(plan);
+    let target = null;
+    if (plan.nodes[S.sel]) {
+      const card = anchor || document.querySelector(`.card[data-id="${S.sel}"]`);
+      const b = await RT.ui.menu(card, `Paste ${clipName(c)} after ${idx.tag(S.sel)}`,
+        M.OUTCOMES.map((o) => ({ value: o, html: `<span class="b-${o}" style="color:var(--b)">${M.ICON[o]}</span> If ${o}` })));
+      if (!b) return;
+      target = { parentId: S.sel, branch: b };
+    } else if (M.question(plan, S.sel)) target = { rq: S.sel };
+    else if (M.eventOf(plan, S.sel)) { toast('Select a hypothesis or a research question to paste into.'); return; }
+    else {
+      const items = [{ value: 'new', html: '+ As a new research question' }].concat(plan.questions.map((q) => ({ value: q.id, html: `Under ${M.rqLabel(plan, q.id)}${q.text.trim() ? ' — ' + RT.util.esc(q.text.trim().slice(0, 40)) : ''}` })));
+      const v = await RT.ui.menu(anchor || $('canvas'), `Paste ${clipName(c)}`, items);
+      if (!v) return;
+      target = v === 'new' ? { newQuestion: true } : { rq: v };
+    }
+    const r = M.pasteClip(plan, JSON.parse(JSON.stringify(c)), target);
+    if (!r) { toast('Could not paste there.'); return; }
+    const first = r.question ? r.question.id : r.tops[0];
+    S.sel = first || S.sel; S.reveal = first;
+    change();
+    RT.panel.render();
+    toast(`Pasted ${clipName(c)}. ⌘Z to undo.`);
   }
 
   function toggleCollapse(id) {
@@ -438,11 +510,12 @@
   /* ---------- views ---------- */
   function setView(v) {
     S.view = v;
-    for (const [view, tab] of [['tree', 'tabTree'], ['story', 'tabStory'], ['history', 'tabHistory']]) {
+    for (const [view, tab] of [['tree', 'tabTree'], ['calendar', 'tabCalendar'], ['story', 'tabStory'], ['history', 'tabHistory']]) {
       $(view + 'View').hidden = v !== view;
       $(tab).classList.toggle('on', v === view);
       $(tab).setAttribute('aria-selected', v === view);
     }
+    $('panel').hidden = $('panelResize').hidden = v !== 'tree' && v !== 'calendar'; // the side panel edits in both
     queueRender();
   }
 
@@ -462,7 +535,7 @@
     const handlers = {
       getPlan: () => S.plan,
       getSelection: () => S.sel,
-      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, clip, paste, openExample, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };
@@ -470,6 +543,7 @@
     RT.panel.init(handlers);
     RT.story.init(handlers);
     RT.history.init(handlers);
+    RT.calendar.init(handlers);
 
     $('btnNew').onclick = newPlan;
     $('btnOpen').onclick = open;
@@ -480,6 +554,7 @@
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
     $('tabTree').onclick = () => setView('tree');
+    $('tabCalendar').onclick = () => setView('calendar');
     $('tabStory').onclick = () => setView('story');
     $('tabHistory').onclick = () => setView('history');
     $('btnCopyMd').onclick = () => copy(RT.story.markdown(S.plan), 'Research story copied as Markdown.');
@@ -504,6 +579,25 @@
       else if (mod && k === 'z' && !typing(e.target)) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       else if (mod && k === 'y' && !typing(e.target)) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape' && !typing(e.target)) select(null);
+    });
+
+    // ⌘C ⌘X ⌘V on the selected card (not while typing, nor over selected text)
+    const clipOk = (e) => !document.querySelector('dialog[open]') && !typing(e.target) && (S.view === 'tree' || S.view === 'calendar')
+      && (!window.getSelection || window.getSelection().isCollapsed);
+    for (const kind of ['copy', 'cut']) {
+      document.addEventListener(kind, (e) => {
+        if (!clipOk(e) || !S.sel || (!S.plan.nodes[S.sel] && !M.question(S.plan, S.sel))) return;
+        if (kind === 'cut' && !S.plan.nodes[S.sel]) return;
+        e.preventDefault();
+        clip(kind, S.sel, e);
+      });
+    }
+    document.addEventListener('paste', (e) => {
+      if (e.defaultPrevented || !clipOk(e)) return;
+      const c = M.readClip(e.clipboardData && e.clipboardData.getData('text/plain')) || S.clip;
+      if (!c) return;
+      e.preventDefault();
+      paste(null, c);
     });
 
     // Drop a plan file or a shared page on the window to open it.
@@ -551,7 +645,15 @@
         const remembered = await RT.files.recall();
         const file = { name: draft.name || null, handle: null, lastModified: draft.lastModified || null };
         if (remembered && remembered.name === draft.name) file.handle = remembered.handle;
-        load(M.normalize(JSON.parse(draft.plan)), file, { dirty: !draft.saved, keepRemembered: true });
+        const raw = JSON.parse(draft.plan);
+        raw.assets = {};   // its plots, kept apart
+        for (const n of Object.values(raw.nodes || {})) for (const ev of n.evidence || []) {
+          if (ev && ev.image && !raw.assets[ev.image]) {
+            const v = await RT.store.get('kv', 'asset:' + ev.image);
+            if (v) { raw.assets[ev.image] = v; storedAssets.add(ev.image); }
+          }
+        }
+        load(M.normalize(raw), file, { dirty: !draft.saved, keepRemembered: true });
         if (!draft.saved) {
           toast('Restored your unsaved work from last time.');
           scheduleAutosave();

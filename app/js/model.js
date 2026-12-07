@@ -12,7 +12,7 @@ window.RT = window.RT || {};
   'use strict';
 
   const FORMAT = 'research-tree';
-  const VERSION = 3;
+  const VERSION = 4;
   const FONTS = ['serif', 'sans', 'rounded', 'mono'];
   /* The tree's font: a CSS stack for the screen, SVG and PNG, and one font
    * that PowerPoint and Keynote have on macOS and Windows. */
@@ -33,6 +33,15 @@ window.RT = window.RT || {};
   const STATUSES = ['planned', 'running', 'done', 'abandoned'];
   const STATUS_LABEL = { planned: 'Planned', running: 'Running', done: 'Done', abandoned: 'Abandoned' };
   const ICON = { supported: '✓', refuted: '✗', inconclusive: '?' };
+  /* Other things on the plan's calendar. */
+  const EVENT_KINDS = ['task', 'writing', 'presentation', 'meeting', 'deadline', 'other'];
+  const EVENT_LABEL = { task: 'Task', writing: 'Writing', presentation: 'Presentation', meeting: 'Meeting', deadline: 'Deadline', other: 'Other' };
+  /* What a requirement asks of a hypothesis: its test done (any outcome), or
+   * a given outcome. Of an event: that it is done. */
+  const NEEDS = ['done', 'supported', 'refuted'];
+  const NEED_LABEL = { done: 'test done', supported: 'supported', refuted: 'refuted' };
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const day = (v) => (typeof v === 'string' && DAY_RE.test(v) && !isNaN(new Date(v + 'T00:00:00Z')) ? v : '');
 
   const now = () => new Date().toISOString();
   const str = (v) => (typeof v === 'string' ? v : '');
@@ -40,7 +49,7 @@ window.RT = window.RT || {};
   const clone = (v) => JSON.parse(JSON.stringify(v));
 
   function emptyTest() {
-    return { method: '', prediction: '', supportedIf: '', refutedIf: '', estimate: '', lockedAt: null, amendments: [] };
+    return { method: '', prediction: '', supportedIf: '', refutedIf: '', estimate: '', start: '', end: '', lockedAt: null, amendments: [] };
   }
 
   function newPlan() {
@@ -49,14 +58,14 @@ window.RT = window.RT || {};
       format: FORMAT, version: VERSION,
       title: 'Untitled research plan', questions: [{ id: 'q1', text: '' }], context: '', font: 'serif', direction: 'lr',
       createdAt: t, updatedAt: t, seq: 0,
-      comments: [], snapshots: [], nodes: {},
+      comments: [], snapshots: [], events: [], nodes: {},
     };
   }
 
   function makeNode(id, parentId, branch, seq) {
     return {
-      id, parentId, branch, rq: null, seq, links: [],
-      hypothesis: '', confidence: null, test: emptyTest(),
+      id, parentId, branch, rq: null, seq, links: [], requires: [],
+      hypothesis: '', confidence: null, test: emptyTest(), milestone: false,
       status: 'planned', outcome: null,
       conclusion: '', concludedAt: null,
       evidence: [], notes: '', comments: [], collapsed: false, conclusionBox: false, createdAt: now(),
@@ -158,6 +167,184 @@ window.RT = window.RT || {};
     return true;
   }
 
+  /* Moves a follow-up to another outcome branch of the same parent. */
+  function setBranch(plan, id, branch) {
+    const n = plan.nodes[id];
+    if (!n || !n.parentId || !OUTCOMES.includes(branch) || n.branch === branch) return false;
+    n.branch = branch;
+    n.links = n.links.filter((l) => !(l.from === n.parentId && l.branch === branch)); // now the main parent
+    return true;
+  }
+
+  /* ---------- requirements: what must happen before a hypothesis (or an
+   * event) can go ahead: another hypothesis's test done, or that hypothesis
+   * supported or refuted, or an event done. [{id, need}] ---------- */
+  const eventOf = (plan, id) => (plan.events || []).find((e) => e.id === id) || null;
+  const holder = (plan, id) => plan.nodes[id] || eventOf(plan, id);
+
+  /* 'met', 'waiting', 'failed' (it went the other way, or was abandoned) or 'missing'. */
+  function reqState(plan, r) {
+    const n = plan.nodes[r.id];
+    if (n) {
+      if (r.need === 'done') return n.outcome ? 'met' : n.status === 'abandoned' ? 'failed' : 'waiting';
+      if (n.outcome === r.need) return 'met';
+      return n.outcome || n.status === 'abandoned' ? 'failed' : 'waiting';
+    }
+    const e = eventOf(plan, r.id);
+    return e ? (e.done ? 'met' : 'waiting') : 'missing';
+  }
+
+  /* The worst state of a holder's requirements, or null when it has none. */
+  function reqSummary(plan, h) {
+    const st = (h.requires || []).map((r) => reqState(plan, r)).filter((x) => x !== 'missing');
+    if (!st.length) return null;
+    return st.includes('failed') ? 'failed' : st.includes('waiting') ? 'waiting' : 'met';
+  }
+
+  /* No requirement on itself, on what follows from it, or in a circle. */
+  function canRequire(plan, holderId, targetId, need) {
+    const h = holder(plan, holderId), t = holder(plan, targetId);
+    if (!h || !t || holderId === targetId) return false;
+    if (plan.nodes[targetId] ? !NEEDS.includes(need) : need !== 'done') return false;
+    if (plan.nodes[holderId] && reachable(plan, holderId).has(targetId)) return false;
+    if ((h.requires || []).some((r) => r.id === targetId)) return false;
+    const seen = new Set(), stack = [targetId]; // does the target already wait on the holder?
+    while (stack.length) {
+      const k = stack.pop();
+      if (k === holderId) return false;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const x = holder(plan, k);
+      if (x) for (const r of x.requires || []) stack.push(r.id);
+    }
+    return true;
+  }
+
+  function addRequirement(plan, holderId, targetId, need) {
+    if (!canRequire(plan, holderId, targetId, need)) return false;
+    holder(plan, holderId).requires.push({ id: targetId, need });
+    return true;
+  }
+
+  function dropRequirementsOn(plan, ids) {
+    const gone = (r) => ids.has(r.id);
+    for (const n of Object.values(plan.nodes)) n.requires = n.requires.filter((r) => !gone(r));
+    for (const e of plan.events) e.requires = e.requires.filter((r) => !gone(r));
+  }
+
+  /* ---------- events: tasks, writing, talks… on the plan's calendar ---------- */
+  function makeEvent(id) {
+    return { id, kind: 'task', title: '', start: '', end: '', done: false, milestone: false, notes: '', requires: [] };
+  }
+
+  function addEvent(plan, o) {
+    const e = Object.assign(makeEvent(rid('e')), o || {});
+    plan.events.push(e);
+    return e;
+  }
+
+  function removeEvent(plan, id) {
+    plan.events = plan.events.filter((e) => e.id !== id);
+    dropRequirementsOn(plan, new Set([id]));
+  }
+
+  /* The dates a hypothesis or event covers on the calendar: [start, end]
+   * (days, YYYY-MM-DD), or null. One date alone is a one-day item. */
+  function span(item) {
+    const t = item.test || item;
+    const a = t.start || t.end, b = t.end || t.start;
+    if (!a) return null;
+    return a <= b ? [a, b] : [b, a];
+  }
+
+  /* ---------- images (plots attached as evidence) ----------
+   * Kept outside the plan, by id, so the undo history does not copy them
+   * at every step; written into the file by serialize(). */
+  const ASSETS = new Map();
+  function putAsset(dataUrl) {
+    for (const [id, v] of ASSETS) if (v === dataUrl) return id;
+    const id = rid('img');
+    ASSETS.set(id, dataUrl);
+    return id;
+  }
+  const asset = (id) => ASSETS.get(id) || null;
+  function assetIds(plan) {
+    const ids = new Set();
+    const scan = (nodes) => { for (const n of Object.values(nodes || {})) for (const e of n.evidence || []) if (e.image) ids.add(e.image); };
+    scan(plan.nodes);
+    for (const sn of plan.snapshots || []) scan(sn.data && sn.data.nodes);
+    return ids;
+  }
+  const isImage = (v) => typeof v === 'string' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/i.test(v);
+
+  /* ---------- copy and paste ----------
+   * A clip: a hypothesis with everything below it, or a research question
+   * with its whole tree. Pasted as new hypotheses, with new ids. */
+  const CLIP = 'research-tree-clip';
+  function copyClip(plan, id) {
+    const q = question(plan, id);
+    const roots = q ? Object.values(plan.nodes).filter((n) => !n.parentId && n.rq === id).map((n) => n.id)
+      : plan.nodes[id] ? [id] : [];
+    if (!q && !roots.length) return null;
+    const nodes = {}, images = {};
+    for (const r of roots) for (const k of [r, ...descendants(plan, r)]) {
+      const c = clone(plan.nodes[k]);
+      delete c.comments;
+      nodes[k] = c;
+      for (const e of c.evidence) if (e.image && asset(e.image)) images[e.image] = asset(e.image);
+    }
+    return { format: CLIP, version: VERSION, question: q ? { text: q.text } : null, roots, nodes, assets: images };
+  }
+
+  function readClip(text) {
+    try {
+      const c = typeof text === 'string' ? JSON.parse(text) : text;
+      return c && c.format === CLIP && c.nodes && Array.isArray(c.roots) ? c : null;
+    } catch (e) { return null; }
+  }
+
+  /* Pastes a clip as follow-ups of `parentId` on `branch`, or as first-level
+   * hypotheses of question `rq`, or (newQuestion) as a new research question.
+   * Links and requirements inside the clip follow the copies; those to
+   * hypotheses outside it are kept when they exist in this plan. Returns the
+   * new top ids and the new question, if any. */
+  function pasteClip(plan, clip, target) {
+    let rq = target.rq, newQ = null;
+    if (target.newQuestion) { newQ = addQuestion(plan); newQ.text = clip.question ? clip.question.text : ''; rq = newQ.id; }
+    if (target.parentId && (!plan.nodes[target.parentId] || !OUTCOMES.includes(target.branch))) return null;
+    for (const [id, v] of Object.entries(clip.assets || {})) if (isImage(v) && !ASSETS.has(id)) ASSETS.set(id, v);
+    const src = normNodes(clip.nodes, now(), plan.questions).nodes;
+    const map = {};
+    Object.values(src).sort((a, b) => a.seq - b.seq).forEach((n) => {
+      const seq = ++plan.seq;
+      map[n.id] = 'h' + seq + '-' + Math.random().toString(36).slice(2, 6);
+    });
+    const tops = [];
+    for (const n of Object.values(src).sort((a, b) => a.seq - b.seq)) {
+      const c = clone(n);
+      c.id = map[n.id];
+      c.seq = Number(c.id.slice(1).split('-')[0]);
+      c.createdAt = now(); c.comments = []; c.collapsed = false;
+      if (clip.roots.includes(n.id) || !map[n.parentId]) {
+        c.parentId = target.parentId || null; c.branch = target.parentId ? target.branch : null;
+        c.rq = target.parentId ? null : (question(plan, rq) ? rq : plan.questions[0].id);
+        tops.push(c.id);
+      } else c.parentId = map[n.parentId];
+      const keep = (id) => map[id] || (plan.nodes[id] || eventOf(plan, id) ? id : null);
+      c.links = c.links.map((l) => ({ from: keep(l.from), branch: l.branch })).filter((l) => l.from && l.from !== c.id);
+      c.requires = c.requires.map((r) => ({ id: keep(r.id), need: r.need })).filter((r) => r.id && r.id !== c.id);
+      plan.nodes[c.id] = c;
+    }
+    // whatever a link or requirement made impossible (a loop) goes
+    for (const id of Object.values(map)) {
+      const c = plan.nodes[id];
+      c.links = c.links.filter((l) => !reachable(plan, id).has(l.from));
+      const reqs = c.requires; c.requires = [];
+      for (const r of reqs) if (canRequire(plan, id, r.id, r.need)) c.requires.push(r);
+    }
+    return { tops, question: newQ };
+  }
+
   /* Deletes a node and its main-parent subtree. A hypothesis in that subtree
    * that is also linked from outside it survives: the link becomes its main
    * parent. Returns how many hypotheses were deleted. */
@@ -180,6 +367,7 @@ window.RT = window.RT || {};
     }
     for (const k of doomed) delete plan.nodes[k];
     for (const n of Object.values(plan.nodes)) n.links = n.links.filter((l) => plan.nodes[l.from]);
+    dropRequirementsOn(plan, doomed);
     return doomed.size;
   }
 
@@ -329,6 +517,7 @@ window.RT = window.RT || {};
     ['hypothesis', 'Hypothesis'], ['confidence', 'Confidence'],
     ['test.method', 'Method'], ['test.prediction', 'Prediction'],
     ['test.supportedIf', 'Supported if'], ['test.refutedIf', 'Refuted if'], ['test.estimate', 'Estimate'],
+    ['test.start', 'Planned start'], ['test.end', 'Planned end'],
     ['conclusion', 'Conclusion'],
   ];
   const field = (n, path) => { const [a, b] = path.split('.'); const v = b ? n[a] && n[a][b] : n[a]; return v == null ? '' : v; };
@@ -383,6 +572,7 @@ window.RT = window.RT || {};
     n.confidence = r.confidence == null || r.confidence === '' || isNaN(c) ? null : Math.max(0, Math.min(100, Math.round(c)));
     const t = Object.assign(emptyTest(), r.test && typeof r.test === 'object' ? r.test : {});
     for (const k of ['method', 'prediction', 'supportedIf', 'refutedIf', 'estimate']) t[k] = str(t[k]);
+    t.start = day(t.start); t.end = day(t.end);
     t.lockedAt = typeof t.lockedAt === 'string' ? t.lockedAt : null;
     if (!Array.isArray(t.amendments)) t.amendments = [];
     n.test = t;
@@ -391,7 +581,9 @@ window.RT = window.RT || {};
     if (n.outcome) n.status = 'done';
     n.conclusion = str(r.conclusion);
     n.concludedAt = typeof r.concludedAt === 'string' ? r.concludedAt : null;
-    n.evidence = Array.isArray(r.evidence) ? r.evidence.map((e) => ({ label: str(e && e.label), url: str(e && e.url) })) : [];
+    n.evidence = Array.isArray(r.evidence) ? r.evidence.map((e) => ({ label: str(e && e.label), url: str(e && e.url), image: e && typeof e.image === 'string' && e.image ? e.image : null })) : [];
+    n.milestone = !!r.milestone;
+    n.requires = normReqs(r.requires);
     n.notes = str(r.notes);
     n.comments = normComments(r.comments);
     n.collapsed = !!r.collapsed;
@@ -401,6 +593,37 @@ window.RT = window.RT || {};
       ? r.links.filter((l) => l && typeof l.from === 'string' && OUTCOMES.includes(l.branch)).map((l) => ({ from: l.from, branch: l.branch }))
       : [];
     return n;
+  }
+
+  const normReqs = (list) => (Array.isArray(list) ? list : [])
+    .filter((x) => x && typeof x.id === 'string' && NEEDS.includes(x.need))
+    .map((x) => ({ id: x.id, need: x.need }));
+
+  function normEvents(list) {
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).filter((e) => e && typeof e === 'object').map((r) => {
+      let id = typeof r.id === 'string' && r.id ? r.id : rid('e');
+      if (seen.has(id)) id = rid('e');
+      seen.add(id);
+      const e = makeEvent(id);
+      e.kind = EVENT_KINDS.includes(r.kind) ? r.kind : 'other';
+      e.title = str(r.title); e.notes = str(r.notes);
+      e.start = day(r.start); e.end = day(r.end);
+      e.done = !!r.done; e.milestone = !!r.milestone;
+      e.requires = normReqs(r.requires);
+      return e;
+    });
+  }
+
+  /* Requirements that point nowhere, at themselves, or in a circle go. */
+  function repairReqs(plan) {
+    for (const h of [...Object.values(plan.nodes), ...plan.events]) {
+      const keep = h.requires; h.requires = [];
+      for (const r of keep) {
+        const need = plan.nodes[r.id] ? r.need : 'done';
+        if (canRequire(plan, h.id, r.id, need)) h.requires.push({ id: r.id, need });
+      }
+    }
   }
 
   /* Questions from a file: `questions` (version 3) or `question` (1 and 2). */
@@ -471,6 +694,9 @@ window.RT = window.RT || {};
     p.direction = DIRECTIONS.includes(raw.direction) ? raw.direction : 'lr';
     const { nodes, maxSeq } = normNodes(raw.nodes, p.createdAt, p.questions);
     p.nodes = nodes;
+    p.events = normEvents(raw.events);
+    repairReqs(p);
+    if (raw.assets && typeof raw.assets === 'object') for (const [id, v] of Object.entries(raw.assets)) if (isImage(v)) ASSETS.set(id, v);
     p.seq = Math.max(maxSeq, Number(raw.seq) || 0);
     p.comments = normComments(raw.comments);
     p.snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.filter((s) => s && s.data).map((s) => {
@@ -492,7 +718,9 @@ window.RT = window.RT || {};
   function serialize(plan) {
     const nodes = {};
     Object.values(plan.nodes).sort((a, b) => a.seq - b.seq).forEach((n) => { nodes[n.id] = n; });
-    return JSON.stringify(Object.assign({}, plan, { nodes }), null, 2) + '\n';
+    const assets = {};
+    for (const id of assetIds(plan)) if (asset(id)) assets[id] = asset(id);
+    return JSON.stringify(Object.assign({}, plan, { nodes }, Object.keys(assets).length ? { assets } : {}), null, 2) + '\n';
   }
 
   /* A shared page carries the plan in <script type="application/json"
@@ -517,6 +745,13 @@ window.RT = window.RT || {};
   const util = {
     esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    /* "Sep 12 – 26, 2026" (in the reader's language) from two days (YYYY-MM-DD). */
+    dayRange(sp) {
+      const [a, b] = sp, d = (x) => new Date(x + 'T00:00:00Z');
+      const f = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      if (a === b) return f.format(d(a));
+      return f.formatRange ? f.formatRange(d(a), d(b)) : `${f.format(d(a))} – ${f.format(d(b))}`;
+    },
     date(iso, withTime) {
       if (!iso) return '';
       const d = new Date(iso);
@@ -532,7 +767,9 @@ window.RT = window.RT || {};
     FORMAT, VERSION, FONTS, FONT_STACK, fontOf, DIRECTIONS, DIRECTION_LABEL, directionOf, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
     question, rqOf, addQuestion, removeQuestion, rqLabel,
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
-    parentsOf, edgesOut, reachable, canLink, addLink,
+    parentsOf, edgesOut, reachable, canLink, addLink, setBranch,
+    EVENT_KINDS, EVENT_LABEL, NEEDS, NEED_LABEL, day, eventOf, holder, reqState, reqSummary, canRequire, addRequirement,
+    addEvent, removeEvent, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
     setStatus, setOutcome, lock, amend, stats,
     addComment, openComments, takeSnapshot, compare,
     normalize, serialize, parseText, pagePayload,

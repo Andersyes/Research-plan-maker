@@ -72,6 +72,23 @@
     host.addEventListener('input', onInput);
     host.addEventListener('click', onClick);
     host.addEventListener('change', onChange);
+    // plots dropped or pasted on the Evidence section of a hypothesis
+    const imagesOf = (dt) => [...(dt && dt.files ? dt.files : [])].filter((f) => /^image\//.test(f.type));
+    host.addEventListener('dragover', (e) => { if (e.target.closest('.ev-section')) { e.preventDefault(); e.target.closest('.ev-section').classList.add('drop'); } });
+    host.addEventListener('dragleave', (e) => { const s = e.target.closest('.ev-section'); if (s) s.classList.remove('drop'); });
+    host.addEventListener('drop', (e) => {
+      const sec = e.target.closest('.ev-section'), { n } = current();
+      if (!sec || !n) return;
+      e.preventDefault(); e.stopPropagation(); sec.classList.remove('drop');
+      const files = imagesOf(e.dataTransfer);
+      if (files.length) addPlots(n, files); else h.toast('Drop an image file (PNG, JPG, SVG…).');
+    });
+    host.addEventListener('paste', (e) => {
+      const { n } = current();
+      if (!n || !e.target.closest('.ev-section')) return;
+      const files = imagesOf(e.clipboardData);
+      if (files.length) { e.preventDefault(); addPlots(n, files); }
+    });
   }
 
   const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
@@ -79,10 +96,11 @@
   function render() {
     const plan = h.getPlan(), sel = h.getSelection();
     const n = sel ? plan.nodes[sel] || null : null;
+    const ev = !n && sel ? M.eventOf(plan, sel) : null;
     const scroll = scroller.scrollTop;
     const draft = host.querySelector('#f-comment');
     const keep = draft && lastSel === sel ? draft.value : '';
-    host.innerHTML = n ? nodeHTML(plan, n) : planHTML(plan, sel);
+    host.innerHTML = n ? nodeHTML(plan, n) : ev ? eventHTML(plan, ev) : planHTML(plan, sel);
     const c = host.querySelector('#f-comment');
     if (c && keep) c.value = keep;
     host.querySelectorAll('textarea').forEach(grow);
@@ -128,7 +146,8 @@
       return `<div class="field"><label for="f-q-${qs[0].id}">Research question <span class="hint">— the root of the tree</span></label>
         <textarea id="f-q-${qs[0].id}" data-bind="q:${qs[0].id}" rows="2" placeholder="What do you want to find out?">${esc(qs[0].text)}</textarea></div>
       <div class="section q-actions"><button type="button" data-act="add-root" data-rq="${qs[0].id}">+ ${idx.roots.length ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}</button>
-        <button type="button" data-act="add-q" title="Another question studied at the same time, with its own tree">+ Add a parallel research question</button></div>`;
+        <button type="button" data-act="add-q" title="Another question studied at the same time, with its own tree">+ Add a parallel research question</button>
+        <button type="button" data-act="clip-copy-rq" data-rq="${qs[0].id}" title="Copy the question with its whole tree, to paste it as a new question (here or in another plan)">Copy the tree</button></div>`;
     }
     return `<div class="field"><label>Research questions <span class="hint">— studied in parallel, each with its own tree</span></label>
       ${qs.map((q, i) => `<div class="q-item${q.id === sel ? ' on' : ''}">
@@ -137,6 +156,7 @@
         <div class="q-actions"><span class="hint">${idx.rootsOf(q.id).length ? `hypotheses ${i ? `Q${i + 1}·` : ''}H1…` : 'no hypothesis yet'}</span><span class="spacer"></span>
           <button type="button" data-act="add-root" data-rq="${q.id}">+ Hypothesis</button>
           <button type="button" data-act="q-show" data-rq="${q.id}">Show</button>
+          <button type="button" data-act="clip-copy-rq" data-rq="${q.id}" title="Copy this question with its whole tree, to paste it as a new question (here or in another plan)">Copy</button>
           <button type="button" class="icon" data-act="q-del" data-rq="${q.id}" title="Remove this question and its hypotheses" aria-label="Remove RQ${i + 1}">✕</button></div>
       </div>`).join('')}
       <button type="button" data-act="add-q">+ Add a parallel research question</button></div>`;
@@ -169,6 +189,93 @@
         <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it. A hypothesis can also follow from several results.</li>
         <li>The path your results actually took becomes the <b>research story</b>. <b>History</b> compares the plan with what happened.</li>
       </ol></div>
+    </div>`;
+  }
+
+  /* ---------- evidence: links, files and plots ---------- */
+  const IMG_URL = /^(https?:\/\/\S+\.(png|jpe?g|gif|webp|svg)(\?\S*)?|data:image\/[\w+.-]+[;,]\S+)$/i;
+  function evidenceRow(e, i) {
+    const src = e.image ? M.asset(e.image) : IMG_URL.test(e.url.trim()) ? e.url.trim() : null;
+    const pic = e.image || src
+      ? `<button type="button" class="ev-thumb" data-act="ev-view" data-i="${i}" title="Show at full size">${src ? `<img src="${esc(src)}" alt="${esc(e.label || 'plot')}">` : '<span class="hint">image missing</span>'}</button>` : '';
+    return `<div class="ev-item">${pic}<div class="ev-row">
+      <input type="text" data-ev="${i}" data-evf="label" value="${esc(e.label)}" placeholder="${e.image ? 'Caption' : 'Label'}" aria-label="Label">
+      ${e.image ? '<span class="hint ev-kind">plot in the plan</span>' : `<input type="text" data-ev="${i}" data-evf="url" value="${esc(e.url)}" placeholder="Link, DOI or file path" aria-label="Link">`}
+      ${/^https?:\/\//i.test(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener" title="Open">↗</a>` : ''}
+      <button type="button" class="icon" data-act="ev-del" data-i="${i}" title="Remove" aria-label="Remove">✕</button></div></div>`;
+  }
+
+  async function addPlots(n, files) {
+    let added = 0;
+    for (const f of files) {
+      try {
+        const url = await RT.ui.readImage(f);
+        n.evidence.push({ label: (f.name || 'Plot').replace(/\.[^.]+$/, ''), url: '', image: M.putAsset(url) });
+        added++;
+      } catch (err) { h.toast(err.message); }
+    }
+    if (added) { h.change(); render(); }
+  }
+
+  function pickPlots(n) {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+    input.onchange = () => addPlots(n, [...input.files]);
+    input.click();
+  }
+
+  /* ---------- requirements (a hypothesis's or an event's) ---------- */
+  const REQ_ICON = { met: '✓', waiting: '⏳', failed: '⚠', missing: '?' };
+  function reqName(plan, idx, r) {
+    if (plan.nodes[r.id]) return `${r.need === 'done' ? idx.tag(r.id, 'T') : idx.tag(r.id)} ${M.NEED_LABEL[r.need]}`;
+    const e = M.eventOf(plan, r.id);
+    return `${esc(e ? e.title || M.EVENT_LABEL[e.kind] : 'event')} done`;
+  }
+  function reqHTML(plan, ho, idx) {
+    const short = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
+    const rows = ho.requires.map((r, i) => {
+      const st = M.reqState(plan, r), t = plan.nodes[r.id];
+      const why = st === 'met' ? 'met' : st === 'waiting' ? 'not yet' : st === 'missing' ? 'no longer in the plan'
+        : t ? (t.status === 'abandoned' ? 'it was abandoned' : `it was ${t.outcome}`) : '';
+      return `<div class="nx-row req req-${st}"><span class="req-b">${REQ_ICON[st]} ${reqName(plan, idx, r)}</span><span class="hint">${why}</span>
+        <a href="#" class="linklike" data-act="goto" data-id="${r.id}">show</a><span class="spacer"></span>
+        <button type="button" data-act="req-del" data-i="${i}">Remove</button></div>`;
+    }).join('');
+    const hyps = idx.order.filter((id) => M.canRequire(plan, ho.id, id, 'done'));
+    const evs = plan.events.filter((e) => M.canRequire(plan, ho.id, e.id, 'done'));
+    const add = hyps.length || evs.length ? `<div class="link-add">
+      <select id="f-req-target" aria-label="What it needs">
+        ${hyps.length ? `<optgroup label="Hypotheses">${hyps.map((id) => `<option value="${id}">${idx.tag(id)} — ${esc(short(plan.nodes[id].hypothesis || '(not written)', 36))}</option>`).join('')}</optgroup>` : ''}
+        ${evs.length ? `<optgroup label="Events">${evs.map((e) => `<option value="${e.id}">${esc(short(e.title || M.EVENT_LABEL[e.kind], 44))}</option>`).join('')}</optgroup>` : ''}
+      </select>
+      <select id="f-req-need" aria-label="What must happen"${hyps.length ? '' : ' disabled'}>${M.NEEDS.map((k) => `<option value="${k}">${M.NEED_LABEL[k]}</option>`).join('')}</select>
+      <button type="button" data-act="req-add">Add</button></div>` : '';
+    return `<div class="section"><h3>Requirements</h3>${rows || '<p class="hint">Nothing needed first.</p>'}
+      ${add ? `<p class="hint">What must happen before this can go ahead: another test done, a hypothesis supported or refuted, or an event done. Shown as a dotted line in the tree and in the timeline.</p>${add}` : ''}</div>`;
+  }
+
+  /* ---------- an event of the calendar ---------- */
+  function eventHTML(plan, e) {
+    const idx = M.index(plan);
+    const chip = (k) => `<button type="button" class="chip${e.kind === k ? ' on' : ''}" data-act="ev-kind" data-v="${k}" style="--c:var(--k-${k});--c-bg:var(--surface-2)">${M.EVENT_LABEL[k]}</button>`;
+    const waiting = plan.events.filter((x) => x.requires.some((r) => r.id === e.id)).map((x) => x.id)
+      .concat(Object.values(plan.nodes).filter((n) => n.requires.some((r) => r.id === e.id)).map((n) => n.id));
+    return `<div class="panel-inner ev-panel k-${e.kind}">
+      <div class="p-head"><span class="p-id">${M.EVENT_LABEL[e.kind]}</span><span class="p-badge">${e.done ? 'Done' : e.milestone ? '◆ Milestone' : 'Event'}</span></div>
+      <div class="field"><label for="f-ev-title">Title</label>
+        <input type="text" id="f-ev-title" data-bind="ev.title" value="${esc(e.title)}" placeholder="e.g. Draft the methods chapter, Lab meeting talk"></div>
+      <div class="section"><h3>Kind</h3><div class="chips">${M.EVENT_KINDS.map(chip).join('')}</div></div>
+      <div class="field"><label>When</label>
+        <div class="date-row"><input type="date" data-bind="ev.start" value="${e.start}" aria-label="Start">
+          <span class="hint">to</span><input type="date" data-bind="ev.end" value="${e.end}" aria-label="End"></div></div>
+      <div class="field date-row">
+        <label class="check"><input type="checkbox" id="f-ev-done"${e.done ? ' checked' : ''}> Done</label>
+        <label class="check" title="Show as a milestone (◆) in the calendar and the timeline"><input type="checkbox" id="f-ev-ms"${e.milestone ? ' checked' : ''}> ◆ Milestone</label></div>
+      <div class="field"><label for="f-ev-notes">Notes</label>
+        <textarea id="f-ev-notes" data-bind="ev.notes" rows="3" placeholder="Where, who, what to prepare…">${esc(e.notes)}</textarea></div>
+      ${reqHTML(plan, e, idx)}
+      ${waiting.length ? `<div class="section"><h3>Waiting on this</h3><p>${waiting.map((id) => `<a href="#" class="linklike" data-act="goto" data-id="${id}">${plan.nodes[id] ? idx.tag(id) : esc(M.eventOf(plan, id).title || 'event')}</a>`).join(', ')}</p></div>` : ''}
+      <div class="section"><button type="button" class="danger-btn" data-act="ev-delete">Delete this event</button></div>
     </div>`;
   }
 
@@ -210,7 +317,9 @@
     const reach = M.reachable(plan, n.id);
     const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id));
     const main = n.parentId
-      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} ${idx.tag(n.parentId)} ${n.branch}</span><span class="hint">main parent: places it in the tree</span></div>`
+      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} ${idx.tag(n.parentId)}</span>
+          <select id="f-branch" aria-label="Which result of ${idx.tag(n.parentId)} it follows" title="Change which result of ${idx.tag(n.parentId)} this hypothesis follows">${M.OUTCOMES.map((o) => `<option value="${o}"${o === n.branch ? ' selected' : ''}>if ${o}</option>`).join('')}</select>
+          <span class="hint">main parent: places it in the tree</span></div>`
       : plan.questions.length > 1
         ? `<div class="nx-row"><label for="f-rq" class="hint">A first-level hypothesis of</label>
             <select id="f-rq" aria-label="Research question">${plan.questions.map((q, i) => `<option value="${q.id}"${q.id === n.rq ? ' selected' : ''}>RQ${i + 1}${q.text.trim() ? ' — ' + esc(short(q.text, 40)) : ''}</option>`).join('')}</select></div>`
@@ -248,6 +357,10 @@
         ${field('f-ref', 'test.refutedIf', 'Counts as refuted if', '', 'e.g. difference < 5 %', t.refutedIf, 1)}
         <div class="field"><label for="f-est">Estimate <span class="hint">time, cost, resources</span></label>
           <input type="text" id="f-est" data-bind="test.estimate" value="${esc(t.estimate)}" placeholder="e.g. 2 weeks, €300, the lab's PCR machine"${dis}></div>
+        <div class="field"><label>When <span class="hint">planned dates of the test, for the calendar</span></label>
+          <div class="date-row"><input type="date" data-bind="test.start" value="${t.start}" aria-label="Planned start">
+            <span class="hint">to</span><input type="date" data-bind="test.end" value="${t.end}" aria-label="Planned end">
+            <label class="check" title="Show this test as a milestone (◆) in the calendar and the timeline"><input type="checkbox" id="f-milestone"${n.milestone ? ' checked' : ''}> ◆ Milestone</label></div></div>
         ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
           <span class="hint">Freezes the test, prediction and confidence with today's date, before you run it.</span></div>` : ''}
         ${amends}
@@ -270,13 +383,11 @@
           ? `<button type="button" data-act="cbox-off">Remove the box from the tree</button><span class="hint">The tree shows this conclusion as a box between ${tag('H')} and its follow-ups.</span>`
           : `<button type="button" data-act="cbox-on">+ Show as a box in the tree</button><span class="hint">Between ${tag('H')} and its follow-ups, so they read as coming from this conclusion.</span>`}</div></div>
 
-      <div class="section"><h3>Evidence</h3>
-        ${n.evidence.map((e, i) => `<div class="ev-row">
-          <input type="text" data-ev="${i}" data-evf="label" value="${esc(e.label)}" placeholder="Label" aria-label="Label">
-          <input type="text" data-ev="${i}" data-evf="url" value="${esc(e.url)}" placeholder="Link, DOI or file path" aria-label="Link">
-          ${/^https?:\/\//i.test(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener" title="Open">↗</a>` : ''}
-          <button type="button" class="icon" data-act="ev-del" data-i="${i}" title="Remove" aria-label="Remove">✕</button></div>`).join('')}
-        <button type="button" data-act="ev-add">+ Add a link or file</button></div>
+      <div class="section ev-section"><h3>Evidence</h3>
+        ${n.evidence.map((e, i) => evidenceRow(e, i)).join('')}
+        <div class="ev-actions"><button type="button" data-act="ev-add">+ Add a link or file</button>
+          <button type="button" data-act="ev-plot">+ Add a plot</button></div>
+        <p class="hint ev-drop">Plots (PNG, JPG, SVG) are kept inside the plan file. You can also drop or paste an image here.</p></div>
 
       <div class="section"><h3>Notes</h3>
         <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Problems, ideas, people to ask…">${esc(n.notes)}</textarea></div>
@@ -286,7 +397,14 @@
       <div class="section"><h3>Follows from</h3>${main}${links}
         ${linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
 
+      ${reqHTML(plan, n, idx)}
+
       <div class="section"><h3>Next hypotheses</h3>${next}</div>
+
+      <div class="section clip-row"><button type="button" data-act="clip-copy" title="Copy ${tag('H')} and everything below it (⌘C)">Copy</button>
+        <button type="button" data-act="clip-cut" title="Cut ${tag('H')} and everything below it, to paste it elsewhere (⌘X)">Cut</button>
+        <button type="button" data-act="clip-paste" title="Paste what you copied as a follow-up of ${tag('H')} (⌘V)">Paste here…</button>
+        <span class="hint">⌘C ⌘X ⌘V on a selected card</span></div>
 
       <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete ${tag('H')}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
     </div>`;
@@ -295,12 +413,22 @@
   /* ---------- events ---------- */
   function current() {
     const plan = h.getPlan(), sel = h.getSelection();
-    return { plan, n: sel ? plan.nodes[sel] || null : null };
+    const n = sel ? plan.nodes[sel] || null : null;
+    return { plan, n, ev: !n && sel ? M.eventOf(plan, sel) : null };
   }
 
   function onChange(e) {
-    if (e.target.id !== 'f-rq') return;
-    const { n } = current();
+    const { plan, n, ev } = current(), id = e.target.id;
+    if (id === 'f-branch' && n) { if (M.setBranch(plan, n.id, e.target.value)) { h.change(); render(); } return; }
+    if (id === 'f-milestone' && n) { n.milestone = e.target.checked; h.change(); render(); return; }
+    if ((id === 'f-ev-done' || id === 'f-ev-ms') && ev) { ev[id === 'f-ev-done' ? 'done' : 'milestone'] = e.target.checked; h.change(); render(); return; }
+    if (id === 'f-req-target') {
+      const need = host.querySelector('#f-req-need');
+      if (need) { need.disabled = !plan.nodes[e.target.value]; if (need.disabled) need.value = 'done'; }
+      return;
+    }
+    if (e.target.type === 'date') { h.change(); return; }
+    if (id !== 'f-rq') return;
     if (!n || n.parentId) return;
     n.rq = e.target.value;
     h.change();
@@ -327,8 +455,9 @@
     }
     if (b) {
       const [head, key] = b.split('.');
-      const obj = head === 'plan' ? plan : head === 'test' ? n && n.test : n;
-      const k = head === 'plan' || head === 'test' ? key : head;
+      const ev = !n ? M.eventOf(plan, h.getSelection()) : null;
+      const obj = head === 'plan' ? plan : head === 'test' ? n && n.test : head === 'ev' ? ev : n;
+      const k = head === 'plan' || head === 'test' || head === 'ev' ? key : head;
       if (!obj) return;
       obj[k] = t.value;
       h.change({ typing: true });
@@ -383,7 +512,33 @@
       h.change(); render();
       return;
     }
+    const ev = !n ? M.eventOf(plan, h.getSelection()) : null;
+    const ho = n || ev;
+    if (act === 'req-add' && ho) {
+      const target = host.querySelector('#f-req-target').value, needSel = host.querySelector('#f-req-need');
+      const need = plan.nodes[target] ? needSel.value : 'done';
+      if (!M.addRequirement(plan, ho.id, target, need)) { h.toast('That would make a circle, or it is already required.'); return; }
+      h.change(); render(); return;
+    }
+    if (act === 'req-del' && ho) { ho.requires.splice(+a.dataset.i, 1); h.change(); render(); return; }
+    if (ev) {
+      if (act === 'ev-kind') { ev.kind = v; h.change(); render(); }
+      if (act === 'ev-delete') {
+        const ok = await RT.ui.confirm(`Delete “${ev.title || M.EVENT_LABEL[ev.kind]}”? You can undo this with ⌘Z.`, { title: 'Delete an event', okLabel: 'Delete', danger: true });
+        if (ok) { M.removeEvent(plan, ev.id); h.select(null); h.change(); }
+      }
+      return;
+    }
+    if (act === 'clip-copy-rq') { h.clip('copy', a.dataset.rq); return; }
     if (!n) return;
+    if (act === 'clip-copy' || act === 'clip-cut') { h.clip(act === 'clip-copy' ? 'copy' : 'cut', n.id); return; }
+    if (act === 'clip-paste') { h.paste(a); return; }
+    if (act === 'ev-plot') { pickPlots(n); return; }
+    if (act === 'ev-view') {
+      const e2 = n.evidence[+a.dataset.i], src = e2 && (e2.image ? M.asset(e2.image) : e2.url.trim());
+      if (src) RT.ui.lightbox(src, e2.label);
+      return;
+    }
 
     switch (act) {
       case 'status': M.setStatus(n, v); break;
@@ -397,7 +552,7 @@
         M.amend(n, r.trim() || '(no reason given)');
         break;
       }
-      case 'ev-add': n.evidence.push({ label: '', url: '' }); break;
+      case 'ev-add': n.evidence.push({ label: '', url: '', image: null }); break;
       case 'ev-del': n.evidence.splice(+a.dataset.i, 1); break;
       case 'link-add': {
         const from = host.querySelector('#f-link-from').value, br = host.querySelector('#f-link-branch').value;

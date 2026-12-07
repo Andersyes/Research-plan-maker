@@ -152,7 +152,9 @@
     if (n.confidence != null) p.push(`<p><span class="k">Confidence before</span>${n.confidence} %</p>`);
     p.push(`<p><span class="k">Result</span><span class="res">${M.OUTCOME_LABEL[n.outcome]}</span>${n.concludedAt ? ` <i>(${esc(D(n.concludedAt))})</i>` : ''}</p>`);
     if (n.conclusion.trim()) p.push(`<p><span class="k">${T(n.id, 'C')}</span>${txt(n.conclusion)}</p>`);
-    const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
+    const ev = n.evidence.filter((x) => !x.image && (x.label.trim() || x.url.trim()));
+    const plots = n.evidence.filter((x) => x.image && M.asset(x.image));
+    if (plots.length) p.push(`<div class="plots-fig">${plots.map((x) => `<figure><img src="${esc(M.asset(x.image))}" alt="${esc(x.label || 'Plot')}">${x.label.trim() ? `<figcaption>${esc(x.label)}</figcaption>` : ''}</figure>`).join('')}</div>`);
     if (ev.length) p.push(`<p><span class="k">Evidence</span>${ev.map((x) => /^https?:\/\//i.test(x.url)
       ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label || x.url)}</a>`
       : `${esc(x.label || x.url)}${x.label && x.url ? ` <code>${esc(x.url)}</code>` : ''}`).join(', ')}</p>`);
@@ -195,8 +197,8 @@
         if (n.confidence != null) o.push(`**Confidence before:** ${n.confidence} %`, '');
         o.push(`**Result:** ${M.OUTCOME_LABEL[n.outcome]}${n.concludedAt ? ` (${D(n.concludedAt)})` : ''}`, '');
         if (n.conclusion.trim()) o.push(`**${T(n.id, 'C')}:** ${n.conclusion.trim()}`, '');
-        const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim());
-        if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
+        const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim() || x.image);
+        if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.image ? `${x.label || 'Plot'} (plot in the plan file)` : x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
       }
      }
     }

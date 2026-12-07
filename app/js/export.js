@@ -9,6 +9,7 @@
   const esc = (s) => RT.util.esc(s);
   const PAL = {
     bg: '#ffffff', ink: '#1f2328', ink2: '#555d66', ink3: '#8a9099', line: '#d9d5cb', surface2: '#efede7',
+    req: '#7c5cc4',
     planned: '#858b94', running: '#2f6fd6', supported: '#2e8b57', refuted: '#c2413b', inconclusive: '#b7791f', abandoned: '#9a9fa6',
     'planned-bg': '#f0f1f3', 'running-bg': '#e7effc', 'supported-bg': '#e4f3ea', 'refuted-bg': '#fbe9e8', 'inconclusive-bg': '#fbf1dd', 'abandoned-bg': '#f0f0f0',
   };
@@ -70,6 +71,10 @@
     row(T('T'), n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
     if (n.conclusion.trim() && !n.conclusionBox) row(T('C'), n.conclusion, PAL.ink);
     if (n.links.length) row('', 'also after ' + n.links.map((l) => `${idx.tag(l.from)} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
+    const reqs = n.requires.filter((r) => M.reqState(plan, r) !== 'missing');
+    if (reqs.length) row('', 'needs ' + reqs.map((r) => (plan.nodes[r.id] ? (r.need === 'done' ? idx.tag(r.id, 'T') : `${idx.tag(r.id)} ${r.need}`) : (M.eventOf(plan, r.id).title || 'an event'))).join(', '), PAL.req);
+    const sp = M.span(n);
+    if (sp || n.milestone) row('', (n.milestone ? '◆ ' : '') + (sp ? RT.util.dayRange(sp) : 'milestone'), PAL.ink3);
     const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
     return { hyp, rows, h };
   }
@@ -81,6 +86,7 @@
     else if (cls.includes('e-pending')) { op = 0.7; sw = 1.6; }
     if (cls.includes('e-root')) { color = PAL.ink3; sw = 1.5; }
     if (cls.includes('e-link')) dash = '6 4';
+    if (cls.includes('e-req')) { color = cls.includes('e-req-failed') ? PAL.refuted : PAL.req; dash = '2 4'; op = cls.includes('e-req-waiting') ? 0.75 : 1; sw = 1.6; }
     return { color, dash, op, sw };
   }
 

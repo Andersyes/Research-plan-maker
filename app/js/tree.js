@@ -96,6 +96,12 @@
   }
 
   const openCount = (list) => list.filter((c) => !c.resolved).length;
+  const REQ_ICON = { met: '✓', waiting: '⏳', failed: '⚠', missing: '?' };
+  function reqName(plan, idx, r) {
+    if (plan.nodes[r.id]) return r.need === 'done' ? idx.tag(r.id, 'T') : `${idx.tag(r.id)} ${r.need}`;
+    const e = RT.model.eventOf(plan, r.id);
+    return RT.util.esc(e ? e.title || RT.model.EVENT_LABEL[e.kind] : 'event');
+  }
 
   /* ---------- DOM for one item ---------- */
   function makeEl(it, plan, idx, sel, memo) {
@@ -146,15 +152,26 @@
       : '';
     const testText = n.test.method.trim() || n.test.prediction.trim();
     const conf = n.confidence != null ? `<span class="conf" title="Confidence before testing">${n.confidence}%</span>` : '';
+    const reqs = n.requires.filter((r) => RT.model.reqState(plan, r) !== 'missing');
+    const needs = reqs.length
+      ? `<div class="card-line needs">needs ${reqs.map((r) => { const st = RT.model.reqState(plan, r); return `<span class="r-${st}">${reqName(plan, idx, r)} ${REQ_ICON[st]}</span>`; }).join(', ')}</div>`
+      : '';
+    const sum = RT.model.reqSummary(plan, n);
+    const warn = sum === 'failed' || (sum === 'waiting' && (n.status === 'running' || n.status === 'done'))
+      ? `<span class="req-warn" title="${sum === 'failed' ? 'A requirement went the other way' : 'Started before its requirements were met'}">⚠</span>` : '';
+    const sp = RT.model.span(n);
+    const when = sp || n.milestone
+      ? `<div class="card-line when">${n.milestone ? '◆ ' : ''}${sp ? esc(RT.util.dayRange(sp)) : 'milestone, no date yet'}</div>` : '';
+    const plots = n.evidence.filter((e) => e.image).length;
     const also = n.links.length
       ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">${idx.tag(l.from)} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
       : '';
-    d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
+    d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}${warn}${plots ? `<span class="plots" title="${plots} plot${plots > 1 ? 's' : ''} in the evidence">📈${plots > 1 ? plots : ''}</span>` : ''}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
         <div class="card-line"><span class="tag">${tag('T')}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
         ${n.conclusion.trim() && !n.conclusionBox ? `<div class="card-line concl"><span class="tag">${tag('C')}</span>${esc(n.conclusion)}</div>` : ''}
-        ${also}
+        ${also}${needs}${when}
       </div>
       ${n.conclusionBox ? '' : `<button type="button" class="add-cbox" data-cbox-on="${n.id}" title="Insert a conclusion box between ${tag('H')} and what follows it">+ ${tag('C')}</button>`}`;
     return d;
@@ -315,6 +332,25 @@
           const u2 = it.u, bend = Math.max(50, (u2 - u1) / 2);
           push([['M', [u1, v1]], ['C', [u1 + bend, v1], [u2 - 22 - bend, v2], [u2 - 22, v2]], ['L', [u2, v2]]], cls, p, null, [u2 - 14, v2, icon]);
         } else {          // same or earlier level: loop round past both and enter on its far side
+          const ue = it.u + it.us, o = Math.max(u1, ue) + 44;
+          push([['M', [u1, v1]], ['C', [o, v1], [o, v2], [ue + 22, v2]], ['L', [ue, v2]]], cls, p, null, [ue + 14, v2, icon], true);
+        }
+      });
+    }
+    // requirements: dotted, from the hypothesis that must come first
+    for (const it of items) {
+      if (it.kind !== 'node' || !it.node.requires.length) continue;
+      it.node.requires.forEach((r, i) => {
+        const p = byKey[r.id];
+        if (!p || !plan.nodes[r.id]) return;
+        const st = RT.model.reqState(plan, r);
+        const step = it.cs > 100 ? 30 : 20;
+        const u1 = p.u + p.us, v1 = p.v + p.cs / 2, v2 = it.v + Math.max(12, it.cs / 2 - step * (i + 1)); // above the middle: links come in below
+        const cls = `e-req e-req-${st}`, icon = r.need === 'done' ? 'T' : RT.model.ICON[r.need];
+        if (it.u >= u1) {
+          const u2 = it.u, bend = Math.max(50, (u2 - u1) / 2);
+          push([['M', [u1, v1]], ['C', [u1 + bend, v1], [u2 - 22 - bend, v2], [u2 - 22, v2]], ['L', [u2, v2]]], cls, p, null, [u2 - 14, v2, icon]);
+        } else {
           const ue = it.u + it.us, o = Math.max(u1, ue) + 44;
           push([['M', [u1, v1]], ['C', [o, v1], [o, v2], [ue + 22, v2]], ['L', [ue, v2]]], cls, p, null, [ue + 14, v2, icon], true);
         }

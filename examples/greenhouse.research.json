@@ -1,6 +1,6 @@
 {
   "format": "research-tree",
-  "version": 3,
+  "version": 4,
   "title": "Slow tomatoes in greenhouse B",
   "questions": [
     {
@@ -41,6 +41,7 @@
             "rq": "q1",
             "seq": 1,
             "links": [],
+            "requires": [],
             "hypothesis": "Plants in greenhouse B receive less light than plants in A.",
             "confidence": 60,
             "test": {
@@ -49,9 +50,12 @@
               "supportedIf": "DLI in B is ≥ 15 % lower on at least 4 of the 5 days",
               "refutedIf": "DLI differs by less than 5 %",
               "estimate": "1 week, borrowed PAR meter",
+              "start": "2026-09-01",
+              "end": "2026-09-07",
               "lockedAt": "2026-09-01T08:12:00.000Z",
               "amendments": []
             },
+            "milestone": false,
             "status": "running",
             "outcome": null,
             "conclusion": "",
@@ -67,6 +71,7 @@
             "rq": null,
             "seq": 2,
             "links": [],
+            "requires": [],
             "hypothesis": "Shade from the new storage shed cuts the morning light in B.",
             "confidence": null,
             "test": {
@@ -75,9 +80,12 @@
               "supportedIf": "",
               "refutedIf": "",
               "estimate": "",
+              "start": "",
+              "end": "",
               "lockedAt": null,
               "amendments": []
             },
+            "milestone": false,
             "status": "planned",
             "outcome": null,
             "conclusion": "",
@@ -93,6 +101,7 @@
             "rq": null,
             "seq": 3,
             "links": [],
+            "requires": [],
             "hypothesis": "Plants in B are short of nitrogen.",
             "confidence": 50,
             "test": {
@@ -101,9 +110,12 @@
               "supportedIf": "",
               "refutedIf": "",
               "estimate": "2 weeks, lab fee €120",
+              "start": "2026-09-10",
+              "end": "2026-09-23",
               "lockedAt": null,
               "amendments": []
             },
+            "milestone": true,
             "status": "planned",
             "outcome": null,
             "conclusion": "",
@@ -119,6 +131,7 @@
             "rq": "q1",
             "seq": 6,
             "links": [],
+            "requires": [],
             "hypothesis": "A soil-borne root disease slows growth in B.",
             "confidence": 20,
             "test": {
@@ -127,9 +140,12 @@
               "supportedIf": "",
               "refutedIf": "",
               "estimate": "",
+              "start": "",
+              "end": "",
               "lockedAt": null,
               "amendments": []
             },
+            "milestone": false,
             "status": "planned",
             "outcome": null,
             "conclusion": "",
@@ -142,6 +158,93 @@
       }
     }
   ],
+  "events": [
+    {
+      "id": "ex-e1",
+      "kind": "meeting",
+      "title": "Kick-off with the grower",
+      "start": "2026-08-31",
+      "end": "2026-08-31",
+      "done": true,
+      "milestone": false,
+      "notes": "",
+      "requires": []
+    },
+    {
+      "id": "ex-e2",
+      "kind": "task",
+      "title": "Borrow the PAR meter from the plant lab",
+      "start": "2026-08-27",
+      "end": "2026-08-28",
+      "done": true,
+      "milestone": false,
+      "notes": "",
+      "requires": []
+    },
+    {
+      "id": "ex-e3",
+      "kind": "task",
+      "title": "Order new emitters and filters for B",
+      "start": "2026-10-05",
+      "end": "2026-10-09",
+      "done": false,
+      "milestone": false,
+      "notes": "",
+      "requires": [
+        {
+          "id": "ex-clog",
+          "need": "supported"
+        }
+      ]
+    },
+    {
+      "id": "ex-e4",
+      "kind": "writing",
+      "title": "Interim report for the grower",
+      "start": "2026-11-30",
+      "end": "2026-12-18",
+      "done": false,
+      "milestone": false,
+      "notes": "What we know so far: the light is fine, B is short of nitrogen; why is still open.",
+      "requires": [
+        {
+          "id": "ex-nitrogen",
+          "need": "done"
+        },
+        {
+          "id": "ex-clog",
+          "need": "done"
+        }
+      ]
+    },
+    {
+      "id": "ex-e5",
+      "kind": "presentation",
+      "title": "Department seminar talk",
+      "start": "2027-01-15",
+      "end": "2027-01-15",
+      "done": false,
+      "milestone": true,
+      "notes": "",
+      "requires": [
+        {
+          "id": "ex-e4",
+          "need": "done"
+        }
+      ]
+    },
+    {
+      "id": "ex-e6",
+      "kind": "deadline",
+      "title": "Next crop planted",
+      "start": "2027-03-01",
+      "end": "2027-03-01",
+      "done": false,
+      "milestone": true,
+      "notes": "",
+      "requires": []
+    }
+  ],
   "nodes": {
     "ex-light": {
       "id": "ex-light",
@@ -150,6 +253,7 @@
       "rq": "q1",
       "seq": 1,
       "links": [],
+      "requires": [],
       "hypothesis": "Plants in greenhouse B receive less light than plants in A.",
       "confidence": 60,
       "test": {
@@ -158,9 +262,12 @@
         "supportedIf": "DLI in B is ≥ 15 % lower on at least 4 of the 5 days",
         "refutedIf": "DLI differs by less than 5 %",
         "estimate": "1 week, borrowed PAR meter",
+        "start": "2026-09-01",
+        "end": "2026-09-07",
         "lockedAt": "2026-09-01T08:12:00.000Z",
         "amendments": []
       },
+      "milestone": false,
       "status": "done",
       "outcome": "refuted",
       "conclusion": "Light is not the cause: the DLI was within 3 % between the two greenhouses on all five days.",
@@ -168,7 +275,13 @@
       "evidence": [
         {
           "label": "PAR log",
-          "url": "data/par-log-2026-09.csv"
+          "url": "data/par-log-2026-09.csv",
+          "image": null
+        },
+        {
+          "label": "Daily light integral, 5 days",
+          "url": "",
+          "image": "img-ex-dli"
         }
       ],
       "notes": "",
@@ -184,6 +297,7 @@
       "rq": null,
       "seq": 2,
       "links": [],
+      "requires": [],
       "hypothesis": "Shade from the new storage shed cuts the morning light in B.",
       "confidence": null,
       "test": {
@@ -192,9 +306,12 @@
         "supportedIf": "",
         "refutedIf": "",
         "estimate": "",
+        "start": "",
+        "end": "",
         "lockedAt": null,
         "amendments": []
       },
+      "milestone": false,
       "status": "planned",
       "outcome": null,
       "conclusion": "",
@@ -213,6 +330,7 @@
       "rq": null,
       "seq": 3,
       "links": [],
+      "requires": [],
       "hypothesis": "Plants in B are short of nitrogen.",
       "confidence": 70,
       "test": {
@@ -221,9 +339,12 @@
         "supportedIf": "nitrate in B is ≥ 30 % lower and SPAD is lower (t-test, p < 0.05)",
         "refutedIf": "no difference in nitrate or SPAD",
         "estimate": "2 weeks, lab fee €120",
+        "start": "2026-09-10",
+        "end": "2026-09-23",
         "lockedAt": "2026-09-10T09:05:00.000Z",
         "amendments": []
       },
+      "milestone": true,
       "status": "done",
       "outcome": "supported",
       "conclusion": "Plants in B are nitrogen-deficient: soil nitrate is 41 % lower and SPAD readings 18 % lower (p = 0.003). P, K and pH do not differ.",
@@ -231,7 +352,13 @@
       "evidence": [
         {
           "label": "Soil lab report",
-          "url": "reports/soil-lab-2026-09.pdf"
+          "url": "reports/soil-lab-2026-09.pdf",
+          "image": null
+        },
+        {
+          "label": "Soil nitrate, greenhouse A vs B",
+          "url": "",
+          "image": "img-ex-nitrate"
         }
       ],
       "notes": "",
@@ -247,6 +374,7 @@
       "rq": null,
       "seq": 4,
       "links": [],
+      "requires": [],
       "hypothesis": "The fertigation line in B delivers less fertiliser because its emitters are partly clogged.",
       "confidence": 65,
       "test": {
@@ -255,9 +383,12 @@
         "supportedIf": "flow in B is ≥ 20 % lower and clogged emitters are found",
         "refutedIf": "flow in B is within 5 % of A",
         "estimate": "2 days",
+        "start": "2026-09-28",
+        "end": "2026-10-02",
         "lockedAt": "2026-09-28T07:50:00.000Z",
         "amendments": []
       },
+      "milestone": false,
       "status": "running",
       "outcome": null,
       "conclusion": "",
@@ -289,6 +420,12 @@
           "branch": "refuted"
         }
       ],
+      "requires": [
+        {
+          "id": "ex-clog",
+          "need": "done"
+        }
+      ],
       "hypothesis": "B's watering schedule over-waters the pots and washes the nitrogen out.",
       "confidence": null,
       "test": {
@@ -297,9 +434,12 @@
         "supportedIf": "",
         "refutedIf": "",
         "estimate": "",
+        "start": "2026-10-12",
+        "end": "2026-10-23",
         "lockedAt": null,
         "amendments": []
       },
+      "milestone": false,
       "status": "planned",
       "outcome": null,
       "conclusion": "",
@@ -318,6 +458,7 @@
       "rq": "q1",
       "seq": 6,
       "links": [],
+      "requires": [],
       "hypothesis": "A soil-borne root disease slows growth in B.",
       "confidence": 20,
       "test": {
@@ -326,9 +467,12 @@
         "supportedIf": "",
         "refutedIf": "",
         "estimate": "",
+        "start": "",
+        "end": "",
         "lockedAt": null,
         "amendments": []
       },
+      "milestone": false,
       "status": "abandoned",
       "outcome": null,
       "conclusion": "",
@@ -347,6 +491,7 @@
       "rq": "q-spring",
       "seq": 7,
       "links": [],
+      "requires": [],
       "hypothesis": "Greenhouse B stays warm enough overnight for lettuce sown in February.",
       "confidence": 70,
       "test": {
@@ -355,9 +500,12 @@
         "supportedIf": "no night below 5 °C",
         "refutedIf": "two or more nights below 2 °C",
         "estimate": "2 weeks, two data loggers",
+        "start": "2027-01-05",
+        "end": "2027-01-19",
         "lockedAt": null,
         "amendments": []
       },
+      "milestone": true,
       "status": "running",
       "outcome": null,
       "conclusion": "",
@@ -369,5 +517,9 @@
       "conclusionBox": false,
       "createdAt": "2026-08-28T09:00:00.000Z"
     }
+  },
+  "assets": {
+    "img-ex-dli": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiB2aWV3Qm94PSIwIDAgNDIwIDI2MCIgZm9udC1mYW1pbHk9IkhlbHZldGljYSwgQXJpYWwsIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iMjEwIiB5PSIyNCIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+RGFpbHkgbGlnaHQgaW50ZWdyYWwgKG1vbC9twrIvZGF5KTwvdGV4dD48bGluZSB4MT0iNjAiIHkxPSIyMjAiIHgyPSIzOTAiIHkyPSIyMjAiIHN0cm9rZT0iIzMzMyIvPjxsaW5lIHgxPSI2MCIgeTE9IjQwIiB4Mj0iNjAiIHkyPSIyMjAiIHN0cm9rZT0iIzMzMyIvPjxsaW5lIHgxPSI1NiIgeTE9IjIyMCIgeDI9IjM5MCIgeTI9IjIyMCIgc3Ryb2tlPSIjZTVlNWU1Ii8+PHRleHQgeD0iNTAiIHk9IjIyNCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+MTA8L3RleHQ+PGxpbmUgeDE9IjU2IiB5MT0iMTcwIiB4Mj0iMzkwIiB5Mj0iMTcwIiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iMTc0IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0iZW5kIiBmaWxsPSIjNTU1Ij4xMjwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSIxMjAiIHgyPSIzOTAiIHkyPSIxMjAiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIxMjQiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjE0PC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjcwIiB4Mj0iMzkwIiB5Mj0iNzAiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSI3NCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+MTY8L3RleHQ+PHBvbHlsaW5lIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzRhNmZhNSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHBvaW50cz0iNzAsMTE1LjAwMDAwMDAwMDAwMDAxIDE0NSw5Mi41MDAwMDAwMDAwMDAwMSAyMjAsMTI0Ljk5OTk5OTk5OTk5OTk5IDI5NSw3MCAzNzAsOTcuNDk5OTk5OTk5OTk5OTkiLz48Y2lyY2xlIGN4PSI3MCIgY3k9IjExNS4wMDAwMDAwMDAwMDAwMSIgcj0iMy41IiBmaWxsPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMTQ1IiBjeT0iOTIuNTAwMDAwMDAwMDAwMDEiIHI9IjMuNSIgZmlsbD0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9IjIyMCIgY3k9IjEyNC45OTk5OTk5OTk5OTk5OSIgcj0iMy41IiBmaWxsPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMjk1IiBjeT0iNzAiIHI9IjMuNSIgZmlsbD0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9IjM3MCIgY3k9Ijk3LjQ5OTk5OTk5OTk5OTk5IiByPSIzLjUiIGZpbGw9IiM0YTZmYTUiLz48dGV4dCB4PSIzODAiIHk9IjkxLjQ5OTk5OTk5OTk5OTk5IiBmb250LXNpemU9IjEyIiBmaWxsPSIjNGE2ZmE1Ij5BPC90ZXh0Pjxwb2x5bGluZSBmaWxsPSJub25lIiBzdHJva2U9IiNjMjQxM2IiIHN0cm9rZS13aWR0aD0iMi41IiBwb2ludHM9IjcwLDEyMi40OTk5OTk5OTk5OTk5OSAxNDUsOTkuOTk5OTk5OTk5OTk5OTkgMjIwLDEzMi41IDI5NSw3Ny41MDAwMDAwMDAwMDAwMyAzNzAsMTA1LjAwMDAwMDAwMDAwMDAxIi8+PGNpcmNsZSBjeD0iNzAiIGN5PSIxMjIuNDk5OTk5OTk5OTk5OTkiIHI9IjMuNSIgZmlsbD0iI2MyNDEzYiIvPjxjaXJjbGUgY3g9IjE0NSIgY3k9Ijk5Ljk5OTk5OTk5OTk5OTk5IiByPSIzLjUiIGZpbGw9IiNjMjQxM2IiLz48Y2lyY2xlIGN4PSIyMjAiIGN5PSIxMzIuNSIgcj0iMy41IiBmaWxsPSIjYzI0MTNiIi8+PGNpcmNsZSBjeD0iMjk1IiBjeT0iNzcuNTAwMDAwMDAwMDAwMDMiIHI9IjMuNSIgZmlsbD0iI2MyNDEzYiIvPjxjaXJjbGUgY3g9IjM3MCIgY3k9IjEwNS4wMDAwMDAwMDAwMDAwMSIgcj0iMy41IiBmaWxsPSIjYzI0MTNiIi8+PHRleHQgeD0iMzgwIiB5PSIxMTkuMDAwMDAwMDAwMDAwMDEiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiNjMjQxM2IiPkI8L3RleHQ+PHRleHQgeD0iNzAiIHk9IjIzOCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzU1NSI+RGF5IDE8L3RleHQ+PHRleHQgeD0iMTQ1IiB5PSIyMzgiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM1NTUiPkRheSAyPC90ZXh0Pjx0ZXh0IHg9IjIyMCIgeT0iMjM4IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjNTU1Ij5EYXkgMzwvdGV4dD48dGV4dCB4PSIyOTUiIHk9IjIzOCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzU1NSI+RGF5IDQ8L3RleHQ+PHRleHQgeD0iMzcwIiB5PSIyMzgiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM1NTUiPkRheSA1PC90ZXh0Pjwvc3ZnPg==",
+    "img-ex-nitrate": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiB2aWV3Qm94PSIwIDAgNDIwIDI2MCIgZm9udC1mYW1pbHk9IkhlbHZldGljYSwgQXJpYWwsIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iMjEwIiB5PSIyNCIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+U29pbCBuaXRyYXRlIChtZy9rZyksIG1lYW4gb2YgNiBwb3RzPC90ZXh0PjxsaW5lIHgxPSI2MCIgeTE9IjIyMCIgeDI9IjM4MCIgeTI9IjIyMCIgc3Ryb2tlPSIjMzMzIi8+PGxpbmUgeDE9IjYwIiB5MT0iNDAiIHgyPSI2MCIgeTI9IjIyMCIgc3Ryb2tlPSIjMzMzIi8+PGxpbmUgeDE9IjU2IiB5MT0iMjIwIiB4Mj0iMzgwIiB5Mj0iMjIwIiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iMjI0IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0iZW5kIiBmaWxsPSIjNTU1Ij4wPC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjE2OCIgeDI9IjM4MCIgeTI9IjE2OCIgc3Ryb2tlPSIjZTVlNWU1Ii8+PHRleHQgeD0iNTAiIHk9IjE3MiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+MTA8L3RleHQ+PGxpbmUgeDE9IjU2IiB5MT0iMTE2IiB4Mj0iMzgwIiB5Mj0iMTE2IiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iMTIwIiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0iZW5kIiBmaWxsPSIjNTU1Ij4yMDwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSI2NCIgeDI9IjM4MCIgeTI9IjY0IiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iNjgiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjMwPC90ZXh0PjxyZWN0IHg9IjEyMCIgeT0iNTYuNzIiIHdpZHRoPSI4MCIgaGVpZ2h0PSIxNjMuMjgiIGZpbGw9IiM0YTZmYTUiLz48bGluZSB4MT0iMTYwIiB5MT0iNDQuNzIiIHgyPSIxNjAiIHkyPSI2OC43MiIgc3Ryb2tlPSIjMjIyIi8+PHRleHQgeD0iMTYwIiB5PSIzOC43MiIgZm9udC1zaXplPSIxMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+MzEuNDwvdGV4dD48dGV4dCB4PSIxNjAiIHk9IjI0MCIgZm9udC1zaXplPSIxMyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+R3JlZW5ob3VzZSBBPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMTIzLjgiIHdpZHRoPSI4MCIgaGVpZ2h0PSI5Ni4yIiBmaWxsPSIjYzI0MTNiIi8+PGxpbmUgeDE9IjMwMCIgeTE9IjExMS44IiB4Mj0iMzAwIiB5Mj0iMTM1LjgiIHN0cm9rZT0iIzIyMiIvPjx0ZXh0IHg9IjMwMCIgeT0iMTA1LjgiIGZvbnQtc2l6ZT0iMTIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyMjIiPjE4LjU8L3RleHQ+PHRleHQgeD0iMzAwIiB5PSIyNDAiIGZvbnQtc2l6ZT0iMTMiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyMjIiPkdyZWVuaG91c2UgQjwvdGV4dD48dGV4dCB4PSIzNzAiIHk9IjYwIiBmb250LXNpemU9IjEyIiB0ZXh0LWFuY2hvcj0iZW5kIiBmaWxsPSIjYzI0MTNiIj7iiJI0MSAlLCBwID0gMC4wMDM8L3RleHQ+PC9zdmc+"
   }
 }

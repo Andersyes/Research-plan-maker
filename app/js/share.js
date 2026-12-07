@@ -40,6 +40,10 @@ ol.concl li { margin: 10px 0; display: grid; grid-template-columns: 64px 1fr; al
 .k { font: 600 12px var(--font); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin-right: 6px; }
 .res { font-weight: 700; color: var(--st); }
 .flag { font: 12.5px var(--font); color: var(--inconclusive); }
+.plots-fig { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0; }
+.plots-fig figure { margin: 0; flex: 1 1 260px; max-width: 100%; }
+.plots-fig img { display: block; max-width: 100%; max-height: 360px; background: #fff; border: 1px solid #ddd; border-radius: 6px; }
+.plots-fig figcaption { font-size: 12.5px; color: #666; margin-top: 4px; }
 .empty { color: var(--ink-3); font-style: italic; }
 a { color: var(--accent); }
 @media print { .note { display: none; } body { background: #fff; color: #000; font-size: 12pt; } .tree-scroll { border: 0; } .st-entry { break-inside: avoid; } }
