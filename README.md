@@ -101,6 +101,7 @@ npm run desktop
 | Attach a plot | **Evidence** → **+ Add a plot**, or drop or paste an image on the Evidence section. Click the thumbnail to see it large |
 | Plan when a test runs | **When**: a start and an end date. **◆ Milestone** puts it in the calendar as a milestone |
 | See the calendar | **Calendar** → **Month** or **Timeline** (days, weeks or months). Drag a bar to move it, its ends to change its dates; click an undated item to schedule it |
+| Take something off the calendar | Select it and press Delete, click the **✕** at the end of its timeline row, or **Remove from the calendar** / **Clear dates** in the panel. Only the dates go: a hypothesis stays in the tree, an event stays without dates |
 | Add a task, a presentation, a writing session… | **Calendar** → **+ Event**, or double-click a day in the month. An event has a kind, dates, notes, requirements, and can be a milestone |
 | Copy part of the tree | Select a hypothesis and ⌘C (copies it with its follow-ups) or ⌘X; select where it goes and ⌘V. On a hypothesis you pick the branch, on an RQ it becomes a first-level hypothesis, with nothing selected it goes to a new or existing question. The buttons in the panel do the same |
 | Copy a whole research question | **Copy the tree** in the question's panel, then ⌘V |
@@ -131,6 +132,8 @@ IDs are computed, not stored, so they stay right when you add or delete hypothes
 ### Calendar and timeline
 
 Give a test a start and end date (**When**, in its panel) and it shows in the **Calendar** tab. Other things the plan depends on, such as an ethics form, a conference talk or a chapter to write, are **events**, added with **+ Event**. **Month** lays them out on a month grid; **Timeline** puts one row per item, in the order of the tree, with the tree's links and the requirements drawn as arrows between the bars, and a line for today, so you can see where you are and what waits on what. Overdue items (past their end and not done) are outlined in red. Items without dates are listed under the calendar: click one to give it dates. Tests and events marked **◆ Milestone** are drawn as diamonds.
+
+The calendar only changes dates. Taking a hypothesis off the calendar (Delete, **✕**, **Remove from the calendar**) clears its test's dates and leaves the hypothesis in the tree; hypotheses can't be deleted or cut from the Calendar tab, only from the Tree. Events can be taken off the calendar the same way, or deleted with **Delete this event**.
 
 ### Requirements
 

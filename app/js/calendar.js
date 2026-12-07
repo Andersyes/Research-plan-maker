@@ -173,8 +173,9 @@
         bars.push(`<div class="tl-row grp" style="top:${r.y}px"></div>`);
         continue;
       }
-      labels.push(`<button type="button" class="tl-lab ${r.kind}${sel === r.id ? ' sel' : ''}" style="top:${r.y}px;padding-left:${10 + (r.kind === 'hyp' ? (r.depth - 1) * 12 : 0)}px" data-sel="${r.id}" title="${esc(barTitle(r))}">
+      labels.push(`<button type="button" class="tl-lab ${r.kind}${r.span ? ' dated' : ''}${sel === r.id ? ' sel' : ''}" style="top:${r.y}px;padding-left:${10 + (r.kind === 'hyp' ? (r.depth - 1) * 12 : 0)}px" data-sel="${r.id}" title="${esc(barTitle(r))}">
         ${r.kind === 'hyp' ? `<span class="tl-tag" style="--c:var(--${r.color})">${esc(r.tag)}</span>` : `<span class="tl-kind" style="--c:var(--${r.color})">${esc(r.tag)}</span>`}<span class="tl-t">${esc(r.title)}</span></button>`);
+      if (r.span) labels.push(`<button type="button" class="tl-clear" style="top:${r.y}px" data-clear="${r.id}" title="Remove from the calendar: the dates go, the ${r.kind === 'hyp' ? 'hypothesis stays in the tree' : 'event stays, undated'}" aria-label="Remove ${esc(r.tag)} from the calendar">✕</button>`);
       bars.push(`<div class="tl-row${r.span ? '' : ' empty'}" style="top:${r.y}px" data-row="${r.id}"${r.span ? '' : ' title="Click on a day to schedule it"'}></div>`);
       if (!r.span) continue;
       const x0 = X(r.span[0]), w = Math.max(px, (diff(r.span[0], r.span[1]) + 1) * px);
@@ -263,6 +264,8 @@
     if (state.dragged) { state.dragged = false; return; }
     const add = e.target.closest('[data-act="add-ev"]');
     if (add) { addEvent(); return; }
+    const clear = e.target.closest('[data-clear]');
+    if (clear) { h.unschedule(clear.dataset.clear); return; }
     const s = e.target.closest('[data-sel]');
     if (s) { h.select(s.dataset.sel); return; }
     const row = e.target.closest('.tl-row.empty[data-row]');

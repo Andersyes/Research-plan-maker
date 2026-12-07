@@ -522,6 +522,11 @@ button.danger { background: var(--refuted); border-color: var(--refuted); color:
 .tl-lab.grp { font-weight: 700; font-size: 11.5px; letter-spacing: .03em; color: var(--ink-2); background: var(--surface-2); padding-left: 10px; text-overflow: ellipsis; }
 .tl-lab.grp .linklike { margin-left: 6px; font-weight: 500; }
 .tl-lab.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.tl-lab.dated { padding-right: 30px; }
+.tl-clear { position: absolute; right: 4px; height: 30px; width: 24px; display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: var(--ink-3); font-size: 12px; cursor: pointer; opacity: 0; z-index: 1; }
+.tl-lab:hover + .tl-clear, .tl-lab.sel + .tl-clear, .tl-clear:hover, .tl-clear:focus-visible { opacity: 1; }
+.tl-clear:hover { color: var(--refuted); }
 .tl-tag { font: 700 11.5px var(--mono); color: var(--c); flex: none; }
 .tl-kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c); flex: none; }
 .tl-t { overflow: hidden; text-overflow: ellipsis; }

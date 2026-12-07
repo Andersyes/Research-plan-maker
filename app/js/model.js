@@ -248,6 +248,15 @@ window.RT = window.RT || {};
     dropRequirementsOn(plan, new Set([id]));
   }
 
+  /* Takes a hypothesis's test or an event off the calendar: its dates go,
+   * the hypothesis or event stays. Returns false if it had no dates. */
+  function clearDates(plan, id) {
+    const n = plan.nodes[id], t = n ? n.test : eventOf(plan, id);
+    if (!t || (!t.start && !t.end)) return false;
+    t.start = ''; t.end = '';
+    return true;
+  }
+
   /* The dates a hypothesis or event covers on the calendar: [start, end]
    * (days, YYYY-MM-DD), or null. One date alone is a one-day item. */
   function span(item) {
@@ -769,7 +778,7 @@ window.RT = window.RT || {};
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink, setBranch,
     EVENT_KINDS, EVENT_LABEL, NEEDS, NEED_LABEL, day, eventOf, holder, reqState, reqSummary, canRequire, addRequirement,
-    addEvent, removeEvent, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
+    addEvent, removeEvent, clearDates, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
     setStatus, setOutcome, lock, amend, stats,
     addComment, openComments, takeSnapshot, compare,
     normalize, serialize, parseText, pagePayload,

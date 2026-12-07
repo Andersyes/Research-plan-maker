@@ -267,7 +267,8 @@
       <div class="section"><h3>Kind</h3><div class="chips">${M.EVENT_KINDS.map(chip).join('')}</div></div>
       <div class="field"><label>When</label>
         <div class="date-row"><input type="date" data-bind="ev.start" value="${e.start}" aria-label="Start">
-          <span class="hint">to</span><input type="date" data-bind="ev.end" value="${e.end}" aria-label="End"></div></div>
+          <span class="hint">to</span><input type="date" data-bind="ev.end" value="${e.end}" aria-label="End">
+          ${e.start || e.end ? '<button type="button" class="linklike" data-act="dates-clear" title="Take this event off the calendar without deleting it">Clear dates</button>' : ''}</div></div>
       <div class="field date-row">
         <label class="check"><input type="checkbox" id="f-ev-done"${e.done ? ' checked' : ''}> Done</label>
         <label class="check" title="Show as a milestone (◆) in the calendar and the timeline"><input type="checkbox" id="f-ev-ms"${e.milestone ? ' checked' : ''}> ◆ Milestone</label></div>
@@ -275,7 +276,7 @@
         <textarea id="f-ev-notes" data-bind="ev.notes" rows="3" placeholder="Where, who, what to prepare…">${esc(e.notes)}</textarea></div>
       ${reqHTML(plan, e, idx)}
       ${waiting.length ? `<div class="section"><h3>Waiting on this</h3><p>${waiting.map((id) => `<a href="#" class="linklike" data-act="goto" data-id="${id}">${plan.nodes[id] ? idx.tag(id) : esc(M.eventOf(plan, id).title || 'event')}</a>`).join(', ')}</p></div>` : ''}
-      <div class="section"><button type="button" class="danger-btn" data-act="ev-delete">Delete this event</button></div>
+      <div class="section">${M.span(e) ? '<button type="button" data-act="dates-clear">Remove from the calendar</button> ' : ''}<button type="button" class="danger-btn" data-act="ev-delete">Delete this event</button></div>
     </div>`;
   }
 
@@ -342,6 +343,7 @@
     }).join('');
 
     const desc = M.descendants(plan, n.id).length;
+    const inCal = h.getView() === 'calendar';
 
     return `<div class="panel-inner st-${M.visual(n)}">
       <div class="p-head"><span class="p-id">${tag('H')}</span><span class="p-badge">${M.badge(n)}</span></div>
@@ -360,7 +362,8 @@
         <div class="field"><label>When <span class="hint">planned dates of the test, for the calendar</span></label>
           <div class="date-row"><input type="date" data-bind="test.start" value="${t.start}" aria-label="Planned start">
             <span class="hint">to</span><input type="date" data-bind="test.end" value="${t.end}" aria-label="Planned end">
-            <label class="check" title="Show this test as a milestone (◆) in the calendar and the timeline"><input type="checkbox" id="f-milestone"${n.milestone ? ' checked' : ''}> ◆ Milestone</label></div></div>
+            <label class="check" title="Show this test as a milestone (◆) in the calendar and the timeline"><input type="checkbox" id="f-milestone"${n.milestone ? ' checked' : ''}> ◆ Milestone</label>
+            ${t.start || t.end ? '<button type="button" class="linklike" data-act="dates-clear" title="Take this test off the calendar. The hypothesis stays.">Clear dates</button>' : ''}</div></div>
         ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
           <span class="hint">Freezes the test, prediction and confidence with today's date, before you run it.</span></div>` : ''}
         ${amends}
@@ -402,11 +405,13 @@
       <div class="section"><h3>Next hypotheses</h3>${next}</div>
 
       <div class="section clip-row"><button type="button" data-act="clip-copy" title="Copy ${tag('H')} and everything below it (⌘C)">Copy</button>
-        <button type="button" data-act="clip-cut" title="Cut ${tag('H')} and everything below it, to paste it elsewhere (⌘X)">Cut</button>
+        ${inCal ? '' : `<button type="button" data-act="clip-cut" title="Cut ${tag('H')} and everything below it, to paste it elsewhere (⌘X)">Cut</button>`}
         <button type="button" data-act="clip-paste" title="Paste what you copied as a follow-up of ${tag('H')} (⌘V)">Paste here…</button>
         <span class="hint">⌘C ⌘X ⌘V on a selected card</span></div>
 
-      <div class="section"><button type="button" class="danger-btn" data-act="delete">Delete ${tag('H')}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button></div>
+      <div class="section">${inCal
+        ? `${M.span(n) ? `<button type="button" data-act="dates-clear">Remove ${tag('H')} from the calendar</button> ` : ''}<p class="hint">The calendar only changes dates. ${tag('H')} can be deleted in the <a href="#" class="linklike" data-act="show-tree">Tree</a>.</p>`
+        : `<button type="button" class="danger-btn" data-act="delete">Delete ${tag('H')}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button>`}</div>
     </div>`;
   }
 
@@ -476,6 +481,8 @@
     const { plan, n } = current();
     if (a.tagName === 'A') e.preventDefault();
     if (act === 'goto') { h.select(a.dataset.id, true); return; }
+    if (act === 'dates-clear') { h.unschedule(h.getSelection()); return; }
+    if (act === 'show-tree') { h.showInTree(h.getSelection()); return; }
     if (act === 'goto-comments') { h.select(a.dataset.id, true); focusComments(); return; }
     if (act === 'add-root') { h.addHypothesis(null, null, a.dataset.rq || null); return; }
     if (act === 'add-q') { h.addQuestion(); return; }
@@ -562,6 +569,7 @@
       case 'link-del': n.links.splice(+a.dataset.i, 1); break;
       case 'add-child': h.addHypothesis(n.id, a.dataset.b); return;
       case 'delete': {
+        if (h.getView() === 'calendar') return;   // hypotheses are deleted in the tree only
         const L = M.index(plan).tag(n.id);
         const d = M.removeNode(JSON.parse(JSON.stringify(plan)), n.id) - 1;   // follow-ups linked from elsewhere stay
         const kept = M.descendants(plan, n.id).length - d;

@@ -235,6 +235,15 @@
     toast('Deleted. ⌘Z to undo.');
   }
 
+  /* Off the calendar: the dates go, the hypothesis or event stays. */
+  function unschedule(id) {
+    if (!M.clearDates(S.plan, id)) return;
+    const n = S.plan.nodes[id];
+    change();
+    RT.panel.render();
+    toast(`${n ? M.index(S.plan).tag(id) : 'The event'} is off the calendar; ${n ? 'the hypothesis stays in the tree' : 'it is kept, without dates'}. ⌘Z to undo.`);
+  }
+
   /* A hypothesis's conclusion as a box of its own in the tree, between it and
    * its follow-ups. The text stays the hypothesis's conclusion. */
   function conclusionBox(id, on) {
@@ -516,6 +525,7 @@
       $(tab).setAttribute('aria-selected', v === view);
     }
     $('panel').hidden = $('panelResize').hidden = v !== 'tree' && v !== 'calendar'; // the side panel edits in both
+    RT.panel.render();   // the calendar's panel cannot delete hypotheses
     queueRender();
   }
 
@@ -535,6 +545,8 @@
     const handlers = {
       getPlan: () => S.plan,
       getSelection: () => S.sel,
+      getView: () => S.view,
+      unschedule,
       change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, clip, paste, openExample, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
@@ -579,6 +591,8 @@
       else if (mod && k === 'z' && !typing(e.target)) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       else if (mod && k === 'y' && !typing(e.target)) { e.preventDefault(); redo(); }
       else if (e.key === 'Escape' && !typing(e.target)) select(null);
+      // In the calendar, Delete only takes the selected item off the calendar.
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !mod && S.view === 'calendar' && S.sel && !typing(e.target)) { e.preventDefault(); unschedule(S.sel); }
     });
 
     // ⌘C ⌘X ⌘V on the selected card (not while typing, nor over selected text)
@@ -587,7 +601,7 @@
     for (const kind of ['copy', 'cut']) {
       document.addEventListener(kind, (e) => {
         if (!clipOk(e) || !S.sel || (!S.plan.nodes[S.sel] && !M.question(S.plan, S.sel))) return;
-        if (kind === 'cut' && !S.plan.nodes[S.sel]) return;
+        if (kind === 'cut' && (!S.plan.nodes[S.sel] || S.view !== 'tree')) return;   // no removing hypotheses from the calendar
         e.preventDefault();
         clip(kind, S.sel, e);
       });
