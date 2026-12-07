@@ -165,7 +165,8 @@
   function planHTML(plan, sel) {
     const s = M.stats(plan), idx = M.index(plan);
     const stat = (k, label) => `<div class="stat st-${k}"><b>${s[k]}</b><span>${label}</span></div>`;
-    const open = M.openComments(plan).filter((o) => o.node);
+    const full = !RT.mode.simple;
+    const open = full ? M.openComments(plan).filter((o) => o.node) : [];
     return `<div class="panel-inner">
       <div class="p-kicker">Research plan</div>
       <div class="field"><label for="f-title">Title</label>
@@ -181,13 +182,17 @@
         ${open.map(({ node, comment }) => `<div class="c-link"><a href="#" class="linklike" data-act="goto-comments" data-id="${node.id}">${idx.tag(node.id)}</a>
           <b>${esc(comment.author)}:</b> ${esc(comment.text.length > 90 ? comment.text.slice(0, 90) + '…' : comment.text)}</div>`).join('')}
       </div>` : ''}
-      ${commentsHTML(plan.comments)}
+      ${full ? commentsHTML(plan.comments) : ''}
       <div class="section help"><h3>How it works</h3><ol>
         <li>Each card is a <b>hypothesis</b> (H) with the <b>test</b> (T) that will decide it.</li>
-        <li>Before running the test, write your prediction, what would count as supported or refuted, and how confident you are, then <b>lock</b> it. The date is kept.</li>
+        ${full ? `<li>Before running the test, write your prediction, what would count as supported or refuted, and how confident you are, then <b>lock</b> it. The date is kept.</li>
         <li>When the test is done, record the <b>outcome</b> — supported, refuted or inconclusive — and write the <b>conclusion</b> (C).</li>
         <li>Each outcome opens a branch for the next hypothesis. Add one only when you need it. A hypothesis can also follow from several results.</li>
         <li>The path your results actually took becomes the <b>research story</b>. <b>History</b> compares the plan with what happened.</li>
+        <li>For a lighter view while framing the plan, switch to <b>Simple</b> at the top.</li>`
+        : `<li>Write what you will test and what would count as supported or refuted.</li>
+        <li>Record the <b>outcome</b> and the <b>conclusion</b> (C). Each outcome opens a branch for the next hypothesis.</li>
+        <li>This is the <b>Simple</b> view, to frame what matters most. <b>Full</b>, at the top, adds the calendar, requirements, milestones, confidence, plots, comments and History. Nothing is deleted when you switch.</li>`}
       </ol></div>
     </div>`;
   }
@@ -344,12 +349,14 @@
 
     const desc = M.descendants(plan, n.id).length;
     const inCal = h.getView() === 'calendar';
+    const full = !RT.mode.simple;   // Simple: the hypothesis, its test, the result and where it sits in the tree
+    const only = (html) => (full ? html : '');
 
     return `<div class="panel-inner st-${M.visual(n)}">
       <div class="p-head"><span class="p-id">${tag('H')}</span><span class="p-badge">${M.badge(n)}</span></div>
       <nav class="crumbs">${crumbs.join(' ')}</nav>
       ${field('f-hyp', 'hypothesis', 'Hypothesis', '', 'A statement a test can support or refute', n.hypothesis, 2)}
-      ${confHTML}
+      ${only(confHTML)}
 
       <div class="section"><h3><span class="tag">${tag('T')}</span>Test</h3>
         ${locked ? `<div class="lockbar">🔒 Prediction locked on ${esc(D(t.lockedAt, true))}<span class="spacer"></span><button type="button" data-act="amend">Amend…</button></div>` : ''}
@@ -357,7 +364,7 @@
         ${field('f-pred', 'test.prediction', 'Prediction', 'what you expect to observe', 'If the hypothesis is true, we will see…', t.prediction, 2)}
         ${field('f-sup', 'test.supportedIf', 'Counts as supported if', '', 'e.g. difference ≥ 20 %, p < 0.05', t.supportedIf, 1)}
         ${field('f-ref', 'test.refutedIf', 'Counts as refuted if', '', 'e.g. difference < 5 %', t.refutedIf, 1)}
-        <div class="field"><label for="f-est">Estimate <span class="hint">time, cost, resources</span></label>
+        ${only(`<div class="field"><label for="f-est">Estimate <span class="hint">time, cost, resources</span></label>
           <input type="text" id="f-est" data-bind="test.estimate" value="${esc(t.estimate)}" placeholder="e.g. 2 weeks, €300, the lab's PCR machine"${dis}></div>
         <div class="field"><label>When <span class="hint">planned dates of the test, for the calendar</span></label>
           <div class="date-row"><input type="date" data-bind="test.start" value="${t.start}" aria-label="Planned start">
@@ -366,7 +373,7 @@
             ${t.start || t.end ? '<button type="button" class="linklike" data-act="dates-clear" title="Take this test off the calendar. The hypothesis stays.">Clear dates</button>' : ''}</div></div>
         ${!locked && !n.outcome ? `<div class="lock-row"><button type="button" data-act="lock">🔒 Lock prediction</button>
           <span class="hint">Freezes the test, prediction and confidence with today's date, before you run it.</span></div>` : ''}
-        ${amends}
+        ${amends}`)}
       </div>
 
       <div class="section"><h3>Status</h3><div class="chips">
@@ -376,7 +383,7 @@
       <div class="section"><h3>Outcome</h3><div class="chips">
         ${M.OUTCOMES.map((o) => chip('outcome', o, M.ICON[o] + ' ' + M.OUTCOME_LABEL[o], n.outcome === o, o)).join('')}
       </div>
-      ${n.outcome && !locked ? '<p class="warn">⚠ The prediction was not locked before this outcome was recorded. The research story will say so.</p>' : ''}
+      ${full && n.outcome && !locked ? '<p class="warn">⚠ The prediction was not locked before this outcome was recorded. The research story will say so.</p>' : ''}
       ${n.outcome && n.concludedAt ? `<p class="hint">Outcome recorded ${esc(D(n.concludedAt, true))}</p>` : ''}
       </div>
 
@@ -386,7 +393,7 @@
           ? `<button type="button" data-act="cbox-off">Remove the box from the tree</button><span class="hint">The tree shows this conclusion as a box between ${tag('H')} and its follow-ups.</span>`
           : `<button type="button" data-act="cbox-on">+ Show as a box in the tree</button><span class="hint">Between ${tag('H')} and its follow-ups, so they read as coming from this conclusion.</span>`}</div></div>
 
-      <div class="section ev-section"><h3>Evidence</h3>
+      ${only(`<div class="section ev-section"><h3>Evidence</h3>
         ${n.evidence.map((e, i) => evidenceRow(e, i)).join('')}
         <div class="ev-actions"><button type="button" data-act="ev-add">+ Add a link or file</button>
           <button type="button" data-act="ev-plot">+ Add a plot</button></div>
@@ -395,12 +402,12 @@
       <div class="section"><h3>Notes</h3>
         <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Problems, ideas, people to ask…">${esc(n.notes)}</textarea></div>
 
-      ${commentsHTML(n.comments)}
+      ${commentsHTML(n.comments)}`)}
 
       <div class="section"><h3>Follows from</h3>${main}${links}
-        ${linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
+        ${full && linkAdd ? `<p class="hint">When another result also leads to this hypothesis, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
 
-      ${reqHTML(plan, n, idx)}
+      ${only(reqHTML(plan, n, idx))}
 
       <div class="section"><h3>Next hypotheses</h3>${next}</div>
 

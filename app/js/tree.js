@@ -151,22 +151,23 @@
       ? `<button type="button" class="collapse-btn" data-collapse="${n.id}" title="${n.collapsed ? 'Show' : 'Hide'} the follow-ups">${n.collapsed ? '+' + it.hidden : '−'}</button>`
       : '';
     const testText = n.test.method.trim() || n.test.prediction.trim();
-    const conf = n.confidence != null ? `<span class="conf" title="Confidence before testing">${n.confidence}%</span>` : '';
-    const reqs = n.requires.filter((r) => RT.model.reqState(plan, r) !== 'missing');
+    const full = !RT.mode.simple;   // Simple: no confidence, lock, comments, requirements, dates or plots on the card
+    const conf = full && n.confidence != null ? `<span class="conf" title="Confidence before testing">${n.confidence}%</span>` : '';
+    const reqs = full ? n.requires.filter((r) => RT.model.reqState(plan, r) !== 'missing') : [];
     const needs = reqs.length
       ? `<div class="card-line needs">needs ${reqs.map((r) => { const st = RT.model.reqState(plan, r); return `<span class="r-${st}">${reqName(plan, idx, r)} ${REQ_ICON[st]}</span>`; }).join(', ')}</div>`
       : '';
     const sum = RT.model.reqSummary(plan, n);
-    const warn = sum === 'failed' || (sum === 'waiting' && (n.status === 'running' || n.status === 'done'))
+    const warn = full && (sum === 'failed' || (sum === 'waiting' && (n.status === 'running' || n.status === 'done')))
       ? `<span class="req-warn" title="${sum === 'failed' ? 'A requirement went the other way' : 'Started before its requirements were met'}">⚠</span>` : '';
     const sp = RT.model.span(n);
-    const when = sp || n.milestone
+    const when = full && (sp || n.milestone)
       ? `<div class="card-line when">${n.milestone ? '◆ ' : ''}${sp ? esc(RT.util.dayRange(sp)) : 'milestone, no date yet'}</div>` : '';
-    const plots = n.evidence.filter((e) => e.image).length;
+    const plots = full ? n.evidence.filter((e) => e.image).length : 0;
     const also = n.links.length
       ? `<div class="card-line also">also after ${n.links.map((l) => `<b class="b-${l.branch}">${idx.tag(l.from)} ${RT.model.ICON[l.branch]}</b>`).join(', ')}</div>`
       : '';
-    d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${cmt(openCount(n.comments))}${warn}${plots ? `<span class="plots" title="${plots} plot${plots > 1 ? 's' : ''} in the evidence">📈${plots > 1 ? plots : ''}</span>` : ''}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
+    d.innerHTML = `<div class="card-head"><span class="hid">${tag('H')}</span>${full && n.test.lockedAt ? '<span class="lock" title="Prediction locked">🔒</span>' : ''}${conf}${full ? cmt(openCount(n.comments)) : ''}${warn}${plots ? `<span class="plots" title="${plots} plot${plots > 1 ? 's' : ''} in the evidence">📈${plots > 1 ? plots : ''}</span>` : ''}<span class="badge">${RT.model.badge(n)}</span>${coll}</div>
       <div class="card-body">
         <div class="card-hyp">${n.hypothesis.trim() ? esc(n.hypothesis) : '<span class="placeholder">Write the hypothesis…</span>'}</div>
         <div class="card-line"><span class="tag">${tag('T')}</span>${testText ? esc(testText) : '<span class="placeholder">no test yet</span>'}</div>
@@ -338,7 +339,7 @@
       });
     }
     // requirements: dotted, from the hypothesis that must come first
-    for (const it of items) {
+    for (const it of RT.mode.simple ? [] : items) {   // not in Simple
       if (it.kind !== 'node' || !it.node.requires.length) continue;
       it.node.requires.forEach((r, i) => {
         const p = byKey[r.id];

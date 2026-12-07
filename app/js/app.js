@@ -16,6 +16,8 @@
   const M = RT.model;
   const LEGACY_DRAFT = 'research-tree:draft:v1';
   const AUTOSAVE_KEY = 'research-tree:autosave';
+  const MODE_KEY = 'research-tree:mode';   // simple or full, for this computer: not in the plan
+  RT.mode = { simple: (() => { try { return localStorage.getItem(MODE_KEY) === 'simple'; } catch (e) { return false; } })() };
   const HISTORY = 200;
   const AUTOSAVE_DELAY = 2000, AUTO_BACKUP_EVERY = 10 * 60 * 1000;
 
@@ -529,6 +531,24 @@
     queueRender();
   }
 
+  /* Simple shows the questions, hypotheses, tests and results only; Full
+   * shows everything. Only the view changes: no data is dropped. */
+  function setMode(simple) {
+    RT.mode.simple = simple;
+    try { localStorage.setItem(MODE_KEY, simple ? 'simple' : 'full'); } catch (e) { /* this session only */ }
+    modeButtons();
+    if (simple && S.sel && M.eventOf(S.plan, S.sel)) S.sel = null;
+    if (simple && (S.view === 'calendar' || S.view === 'history')) setView('tree');
+    else { RT.panel.render(); queueRender(); }
+  }
+
+  function modeButtons() {
+    const simple = RT.mode.simple;
+    document.documentElement.classList.toggle('simple', simple);
+    for (const [id, on] of [['modeSimple', simple], ['modeFull', !simple]]) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-checked', on); }
+    $('tabCalendar').hidden = $('tabHistory').hidden = simple;
+  }
+
   function showInTree(id) { setView('tree'); select(id, true); }
 
   async function exportImage(kind) {
@@ -556,6 +576,7 @@
     RT.story.init(handlers);
     RT.history.init(handlers);
     RT.calendar.init(handlers);
+    modeButtons();
 
     $('btnNew').onclick = newPlan;
     $('btnOpen').onclick = open;
@@ -566,6 +587,8 @@
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
     $('tabTree').onclick = () => setView('tree');
+    $('modeSimple').onclick = () => { if (!RT.mode.simple) { setMode(true); toast('Simple view: questions, hypotheses, tests and results. Nothing is deleted; Full brings the rest back.'); } };
+    $('modeFull').onclick = () => { if (RT.mode.simple) setMode(false); };
     $('tabCalendar').onclick = () => setView('calendar');
     $('tabStory').onclick = () => setView('story');
     $('tabHistory').onclick = () => setView('history');

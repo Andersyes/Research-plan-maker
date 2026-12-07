@@ -84,6 +84,7 @@ npm run desktop
 | Do this | How |
 | --- | --- |
 | Write the research question | Click the **RQ** card |
+| Keep only the essentials on screen | **Simple** at the top (next to the tabs); **Full** brings everything back. See [Simple and Full](#simple-and-full) |
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |
 | Put a conclusion between two hypotheses | Point at a hypothesis and click **+ C1** on the side its follow-ups leave from, or **+ Show as a box in the tree** under Conclusion in the side panel. The box shows the outcome and the conclusion; click it to write the conclusion, ✕ to take the box away (the conclusion stays with the hypothesis) |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
@@ -128,6 +129,10 @@ IDs follow the path through the tree, so you can tell where a hypothesis sits fr
 - With several research questions, each is numbered from H1, and the hypotheses of the second question and after carry its number: `Q2·H1`, `Q2·H1.2`, `Q2·T1.2`. The first question's hypotheses stay `H1`, `H1.2`.
 
 IDs are computed, not stored, so they stay right when you add or delete hypotheses. A hypothesis with several parents is numbered from its first one (its main parent); the others are listed on the card ("also after H2 ✗").
+
+### Simple and Full
+
+**Simple** is for framing what matters most: the research questions, the hypotheses, their tests (method, prediction, what counts as supported or refuted), status, outcome and conclusion, and how they follow from each other. It hides the Calendar and History tabs, and on the cards and in the panel the confidence, estimate, dates, milestones, locking, requirements, evidence and plots, notes and comments. **Full** shows everything. Switching never deletes anything: what Simple hides is still in the plan and comes back in Full. The choice is kept on this computer, not in the plan file. Exports (SVG, PNG, PPTX, Share page) show the tree as the current view shows it.
 
 ### Calendar and timeline
 

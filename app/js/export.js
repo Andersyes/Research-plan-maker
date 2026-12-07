@@ -71,10 +71,11 @@
     row(T('T'), n.test.method.trim() || n.test.prediction.trim() || 'no test yet', PAL.ink2);
     if (n.conclusion.trim() && !n.conclusionBox) row(T('C'), n.conclusion, PAL.ink);
     if (n.links.length) row('', 'also after ' + n.links.map((l) => `${idx.tag(l.from)} ${M.ICON[l.branch]}`).join(', '), PAL.ink3);
-    const reqs = n.requires.filter((r) => M.reqState(plan, r) !== 'missing');
+    const full = !RT.mode.simple;   // Simple exports what Simple shows
+    const reqs = full ? n.requires.filter((r) => M.reqState(plan, r) !== 'missing') : [];
     if (reqs.length) row('', 'needs ' + reqs.map((r) => (plan.nodes[r.id] ? (r.need === 'done' ? idx.tag(r.id, 'T') : `${idx.tag(r.id)} ${r.need}`) : (M.eventOf(plan, r.id).title || 'an event'))).join(', '), PAL.req);
     const sp = M.span(n);
-    if (sp || n.milestone) row('', (n.milestone ? '◆ ' : '') + (sp ? RT.util.dayRange(sp) : 'milestone'), PAL.ink3);
+    if (full && (sp || n.milestone)) row('', (n.milestone ? '◆ ' : '') + (sp ? RT.util.dayRange(sp) : 'milestone'), PAL.ink3);
     const h = HEAD + 8 + hyp.length * HYP_LH + rows.reduce((s, r) => s + 5 + r.lines.length * LINE_LH, 0) + 10;
     return { hyp, rows, h };
   }
@@ -162,8 +163,8 @@
       let hx = 14;
       o.push(`<text x="${hx}" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${id}</text>`);
       hx += width(id, F.hid) + 6;
-      if (n && n.test.lockedAt) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
-      if (n && n.confidence != null) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
+      if (n && n.test.lockedAt && !RT.mode.simple) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
+      if (n && n.confidence != null && !RT.mode.simple) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
       const badge = n ? M.badge(n).toUpperCase() : 'RESEARCH QUESTION';
       o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
       let y = HEAD + 8;
