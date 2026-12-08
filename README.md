@@ -21,7 +21,12 @@ Plans are saved as `.research.json` files wherever you choose: a project folder,
 - **Chrome and Edge:** Save writes back to the file you opened, and **Autosave** (on by default) saves it two seconds after each change. After a reload the app still knows which file it was; the first Save asks the browser for permission again.
 - **Firefox and Safari:** Open reads a file you pick, and Save downloads a new copy each time (no Autosave).
 
-To try it, click **Example** in the toolbar, or open `examples/greenhouse.research.json`. You can also drop a plan file on the window to open it.
+To try it, click **Example** in the toolbar and pick one, or open a file from `examples/`:
+
+- **Slow tomatoes in greenhouse B** (`greenhouse.research.json`): a short horticulture study, small enough to see how everything works.
+- **Aerosol effects on marine stratocumulus** (`aerosol-clouds.research.json`): a PhD plan on aerosol–cloud–radiation interactions, with satellite analyses, ship tracks and large-eddy simulations, conclusion boxes, requirements, plots, a calendar of papers and talks, and a snapshot of the thesis proposal. Its numbers are made up.
+
+You can also drop a plan file on the window to open it.
 
 ### As a desktop app
 
@@ -266,7 +271,8 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/js/store.js` | What is kept on this computer: the draft, the open file, saved versions (IndexedDB) |
 | `app/js/share.js` | The shared page: one `.html` file with the tree, the story and the plan |
 | `app/js/ui.js` | Dialogs, menus, the image viewer, reading images, and the commenter's name |
-| `app/js/example.js` | The example plan |
+| `app/js/example.js` | The examples offered by **Example**, and the greenhouse one |
+| `app/js/example-aci.js` | The aerosol–cloud–radiation example |
 | `app/js/app.js` | State, undo, drafts, saving and Autosave, opening files and drops, shortcuts |
 | `src-tauri/` | The desktop app: window, dialogs and file access (`tauri.conf.json`, `capabilities/default.json`) |
 | `.github/workflows/desktop.yml` | Builds the desktop installers for macOS, Windows and Linux |

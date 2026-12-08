@@ -1,0 +1,678 @@
+{
+  "format": "research-tree",
+  "version": 4,
+  "title": "Aerosol effects on marine stratocumulus",
+  "questions": [
+    {
+      "id": "q-aci",
+      "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?"
+    },
+    {
+      "id": "q-les",
+      "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?"
+    }
+  ],
+  "context": "PhD project, year 1. Aerosols seed cloud droplets: more aerosol gives more, smaller droplets and brighter clouds (the Twomey effect). How the clouds’ liquid water path and cover then adjust is the largest uncertainty in the aerosol radiative forcing of climate. Region: SE Pacific stratocumulus deck. Data: MODIS, CERES and CloudSat retrievals, ship tracks, large-eddy simulations. The numbers in this example plan are made up.",
+  "font": "serif",
+  "direction": "lr",
+  "createdAt": "2026-08-20T09:00:00.000Z",
+  "updatedAt": "2026-12-01T10:00:00.000Z",
+  "seq": 9,
+  "comments": [],
+  "snapshots": [
+    {
+      "id": "aci-s1",
+      "name": "Thesis proposal",
+      "at": "2026-09-02T17:00:00.000Z",
+      "data": {
+        "title": "Aerosol effects on marine stratocumulus",
+        "questions": [
+          {
+            "id": "q-aci",
+            "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?"
+          },
+          {
+            "id": "q-les",
+            "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?"
+          }
+        ],
+        "context": "PhD project, year 1. Aerosols seed cloud droplets: more aerosol gives more, smaller droplets and brighter clouds (the Twomey effect). How the clouds’ liquid water path and cover then adjust is the largest uncertainty in the aerosol radiative forcing of climate. Region: SE Pacific stratocumulus deck. Data: MODIS, CERES and CloudSat retrievals, ship tracks, large-eddy simulations. The numbers in this example plan are made up.",
+        "nodes": {
+          "aci-twomey": {
+            "id": "aci-twomey",
+            "parentId": null,
+            "branch": null,
+            "rq": "q-aci",
+            "seq": 1,
+            "links": [],
+            "requires": [],
+            "hypothesis": "More aerosol means more cloud droplets: the droplet number concentration (Nd) of marine stratocumulus rises with the aerosol available as cloud condensation nuclei.",
+            "confidence": 85,
+            "test": {
+              "method": "Regress MODIS-retrieved Nd (single-layer liquid clouds, filtered for broken and heterogeneous scenes) on reanalysis sulfate aerosol index over the SE Pacific, 2003–2022, in 1° daily boxes.",
+              "prediction": "A positive susceptibility d ln Nd / d ln AI between 0.3 and 0.8.",
+              "supportedIf": "slope > 0.2, its 95 % CI excluding 0, in every season",
+              "refutedIf": "slope < 0.1, or of opposite signs between seasons",
+              "estimate": "5 weeks, 2 TB of MODIS L2, the group workstation",
+              "start": "2026-09-01",
+              "end": "2026-10-02",
+              "lockedAt": "2026-09-01T09:30:00.000Z",
+              "amendments": []
+            },
+            "milestone": true,
+            "status": "running",
+            "outcome": null,
+            "conclusion": "",
+            "concludedAt": null,
+            "evidence": [],
+            "notes": "",
+            "createdAt": "2026-08-20T09:00:00.000Z"
+          },
+          "aci-lwp": {
+            "id": "aci-lwp",
+            "parentId": "aci-twomey",
+            "branch": "supported",
+            "rq": null,
+            "seq": 2,
+            "links": [],
+            "requires": [],
+            "hypothesis": "Clouds with more droplets hold less liquid water (LWP), because smaller droplets evaporate faster and entrain more dry air: the adjustment offsets part of the brightening.",
+            "confidence": 65,
+            "test": {
+              "method": "Compute d ln LWP / d ln Nd from the same boxes, split by precipitation state (CloudSat rain flag) and free-tropospheric humidity.",
+              "prediction": "Negative overall.",
+              "supportedIf": "slope < −0.1",
+              "refutedIf": "slope ≥ 0",
+              "estimate": "4 weeks",
+              "start": "2026-10-07",
+              "end": "2026-11-06",
+              "lockedAt": null,
+              "amendments": []
+            },
+            "milestone": false,
+            "status": "planned",
+            "outcome": null,
+            "conclusion": "",
+            "concludedAt": null,
+            "evidence": [],
+            "notes": "",
+            "createdAt": "2026-08-20T09:00:00.000Z"
+          },
+          "aci-albedo": {
+            "id": "aci-albedo",
+            "parentId": "aci-twomey",
+            "branch": "supported",
+            "rq": null,
+            "seq": 3,
+            "links": [],
+            "requires": [],
+            "hypothesis": "At fixed LWP, cloud albedo rises with Nd as the Twomey effect predicts (d albedo / d ln Nd ≈ albedo (1 − albedo) / 3).",
+            "confidence": 80,
+            "test": {
+              "method": "Bin CERES SSF cloud albedo by LWP and Nd; compare the slope in each LWP bin with the Twomey expectation.",
+              "prediction": "Slopes within 25 % of the expectation in each LWP bin.",
+              "supportedIf": "every bin within 25 %",
+              "refutedIf": "any bin off by more than 50 %",
+              "estimate": "2 weeks",
+              "start": "2026-10-12",
+              "end": "2026-10-23",
+              "lockedAt": null,
+              "amendments": []
+            },
+            "milestone": false,
+            "status": "planned",
+            "outcome": null,
+            "conclusion": "",
+            "concludedAt": null,
+            "evidence": [],
+            "notes": "",
+            "createdAt": "2026-08-20T09:00:00.000Z"
+          },
+          "aci-fraction": {
+            "id": "aci-fraction",
+            "parentId": null,
+            "branch": null,
+            "rq": "q-aci",
+            "seq": 6,
+            "links": [],
+            "requires": [
+              {
+                "id": "aci-twomey",
+                "need": "supported"
+              }
+            ],
+            "hypothesis": "More aerosol increases cloud cover by suppressing drizzle, which keeps closed-cell stratocumulus from breaking up into open cells.",
+            "confidence": 45,
+            "test": {
+              "method": "Track cloud scenes in geostationary (GOES) imagery for 24 h, and compare how often closed cells turn open at high and low initial Nd, with meteorology matched.",
+              "prediction": "Closed-to-open transitions at least 30 % less frequent in the top Nd tercile than in the bottom one.",
+              "supportedIf": "a reduction ≥ 30 %, CI excluding 0",
+              "refutedIf": "no difference (within ±10 %)",
+              "estimate": "6 weeks",
+              "start": "2027-01-11",
+              "end": "2027-02-19",
+              "lockedAt": null,
+              "amendments": []
+            },
+            "milestone": false,
+            "status": "planned",
+            "outcome": null,
+            "conclusion": "",
+            "concludedAt": null,
+            "evidence": [],
+            "notes": "",
+            "createdAt": "2026-08-20T09:00:00.000Z"
+          },
+          "aci-les": {
+            "id": "aci-les",
+            "parentId": null,
+            "branch": null,
+            "rq": "q-les",
+            "seq": 7,
+            "links": [],
+            "requires": [
+              {
+                "id": "aci-lwp",
+                "need": "done"
+              },
+              {
+                "id": "aci-e3",
+                "need": "done"
+              }
+            ],
+            "hypothesis": "A large-eddy simulation of a stratocumulus case reproduces the observed LWP susceptibility within its uncertainty.",
+            "confidence": 50,
+            "test": {
+              "method": "Six LES runs of a nocturnal stratocumulus case (two meteorologies × three CCN levels: 50, 100, 200 cm⁻³), 24 h each; compute d ln LWP / d ln Nd as in the observations.",
+              "prediction": "Non-raining slope between −0.4 and −0.2.",
+              "supportedIf": "within the observed 95 % range",
+              "refutedIf": "of the opposite sign",
+              "estimate": "200 000 core-hours, 2 months",
+              "start": "2027-02-01",
+              "end": "2027-03-26",
+              "lockedAt": null,
+              "amendments": []
+            },
+            "milestone": false,
+            "status": "planned",
+            "outcome": null,
+            "conclusion": "",
+            "concludedAt": null,
+            "evidence": [],
+            "notes": "",
+            "createdAt": "2026-08-20T09:00:00.000Z"
+          }
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "aci-e1",
+      "kind": "task",
+      "title": "Download MODIS L2 and CERES SSF, SE Pacific 2003–2022",
+      "start": "2026-08-24",
+      "end": "2026-09-04",
+      "done": true,
+      "milestone": false,
+      "notes": "",
+      "requires": []
+    },
+    {
+      "id": "aci-e2",
+      "kind": "meeting",
+      "title": "Thesis committee, first meeting",
+      "start": "2026-10-14",
+      "end": "2026-10-14",
+      "done": true,
+      "milestone": true,
+      "notes": "Committee asked for a natural experiment (ship tracks) before the LWP result goes into a paper.",
+      "requires": []
+    },
+    {
+      "id": "aci-e3",
+      "kind": "deadline",
+      "title": "HPC allocation proposal (LES runs)",
+      "start": "2026-11-20",
+      "end": "2026-11-20",
+      "done": true,
+      "milestone": false,
+      "notes": "",
+      "requires": []
+    },
+    {
+      "id": "aci-e4",
+      "kind": "writing",
+      "title": "Paper 1: Nd and LWP susceptibilities from satellites and ship tracks",
+      "start": "2027-01-04",
+      "end": "2027-03-12",
+      "done": false,
+      "milestone": false,
+      "notes": "",
+      "requires": [
+        {
+          "id": "aci-lwp",
+          "need": "done"
+        },
+        {
+          "id": "aci-albedo",
+          "need": "done"
+        },
+        {
+          "id": "aci-tracks",
+          "need": "done"
+        }
+      ]
+    },
+    {
+      "id": "aci-e5",
+      "kind": "deadline",
+      "title": "Paper 1 submitted",
+      "start": "2027-03-31",
+      "end": "2027-03-31",
+      "done": false,
+      "milestone": true,
+      "notes": "",
+      "requires": [
+        {
+          "id": "aci-e4",
+          "need": "done"
+        }
+      ]
+    },
+    {
+      "id": "aci-e6",
+      "kind": "presentation",
+      "title": "Conference talk: ship-track LWP response",
+      "start": "2027-04-26",
+      "end": "2027-04-26",
+      "done": false,
+      "milestone": true,
+      "notes": "",
+      "requires": [
+        {
+          "id": "aci-tracks",
+          "need": "done"
+        }
+      ]
+    },
+    {
+      "id": "aci-e7",
+      "kind": "writing",
+      "title": "Thesis chapter 3: cloud adjustments",
+      "start": "2027-05-03",
+      "end": "2027-06-25",
+      "done": false,
+      "milestone": false,
+      "notes": "",
+      "requires": [
+        {
+          "id": "aci-e5",
+          "need": "done"
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "aci-twomey": {
+      "id": "aci-twomey",
+      "parentId": null,
+      "branch": null,
+      "rq": "q-aci",
+      "seq": 1,
+      "links": [],
+      "requires": [],
+      "hypothesis": "More aerosol means more cloud droplets: the droplet number concentration (Nd) of marine stratocumulus rises with the aerosol available as cloud condensation nuclei.",
+      "confidence": 85,
+      "test": {
+        "method": "Regress MODIS-retrieved Nd (single-layer liquid clouds, filtered for broken and heterogeneous scenes) on reanalysis sulfate aerosol index over the SE Pacific, 2003–2022, in 1° daily boxes.",
+        "prediction": "A positive susceptibility d ln Nd / d ln AI between 0.3 and 0.8.",
+        "supportedIf": "slope > 0.2, its 95 % CI excluding 0, in every season",
+        "refutedIf": "slope < 0.1, or of opposite signs between seasons",
+        "estimate": "5 weeks, 2 TB of MODIS L2, the group workstation",
+        "start": "2026-09-01",
+        "end": "2026-10-02",
+        "lockedAt": "2026-09-01T09:30:00.000Z",
+        "amendments": []
+      },
+      "milestone": true,
+      "status": "done",
+      "outcome": "supported",
+      "conclusion": "Nd increases with aerosol: d ln Nd / d ln AI = 0.42 (95 % CI 0.36–0.48), within 0.05 in every season. The first link of the chain holds.",
+      "concludedAt": "2026-10-06T15:10:00.000Z",
+      "evidence": [
+        {
+          "label": "Susceptibility code",
+          "url": "code/susceptibility.py",
+          "image": null
+        },
+        {
+          "label": "ln Nd vs ln aerosol index, binned",
+          "url": "",
+          "image": "img-aci-nd"
+        }
+      ],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": true,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-lwp": {
+      "id": "aci-lwp",
+      "parentId": "aci-twomey",
+      "branch": "supported",
+      "rq": null,
+      "seq": 2,
+      "links": [],
+      "requires": [],
+      "hypothesis": "Clouds with more droplets hold less liquid water (LWP), because smaller droplets evaporate faster and entrain more dry air: the adjustment offsets part of the brightening.",
+      "confidence": 55,
+      "test": {
+        "method": "Compute d ln LWP / d ln Nd from the same boxes, split by precipitation state (CloudSat rain flag) and free-tropospheric humidity.",
+        "prediction": "Negative overall; negative in non-raining clouds and positive in raining ones (drizzle suppression).",
+        "supportedIf": "non-raining slope < −0.1 and raining slope > 0",
+        "refutedIf": "slope ≥ 0 in non-raining clouds",
+        "estimate": "4 weeks",
+        "start": "2026-10-07",
+        "end": "2026-11-06",
+        "lockedAt": "2026-10-07T10:00:00.000Z",
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "done",
+      "outcome": "supported",
+      "conclusion": "LWP falls with Nd in non-raining clouds (−0.31 ± 0.05) and rises in raining ones (+0.18 ± 0.07); overall −0.12, so how often clouds rain sets the sign of the adjustment.",
+      "concludedAt": "2026-11-10T11:45:00.000Z",
+      "evidence": [
+        {
+          "label": "LWP susceptibility by precipitation state",
+          "url": "",
+          "image": "img-aci-lwp"
+        }
+      ],
+      "notes": "",
+      "comments": [
+        {
+          "id": "aci-c1",
+          "author": "Co-author (remote sensing)",
+          "at": "2026-11-12T09:20:00.000Z",
+          "text": "Part of a negative slope can come from retrieval errors: an Nd error that is anti-correlated with LWP. Worth a natural experiment before we trust the number.",
+          "resolved": true
+        }
+      ],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-albedo": {
+      "id": "aci-albedo",
+      "parentId": "aci-twomey",
+      "branch": "supported",
+      "rq": null,
+      "seq": 3,
+      "links": [],
+      "requires": [],
+      "hypothesis": "At fixed LWP, cloud albedo rises with Nd as the Twomey effect predicts (d albedo / d ln Nd ≈ albedo (1 − albedo) / 3).",
+      "confidence": 80,
+      "test": {
+        "method": "Bin CERES SSF cloud albedo by LWP and Nd; compare the slope in each LWP bin with the Twomey expectation.",
+        "prediction": "Slopes within 25 % of the expectation in each LWP bin.",
+        "supportedIf": "every bin within 25 %",
+        "refutedIf": "any bin off by more than 50 %",
+        "estimate": "2 weeks",
+        "start": "2026-10-12",
+        "end": "2026-10-23",
+        "lockedAt": "2026-10-12T08:40:00.000Z",
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "done",
+      "outcome": "supported",
+      "conclusion": "At fixed LWP the albedo slope is 0.93 to 1.08 times the Twomey expectation in all three LWP bins: the brightening per droplet is as theory says.",
+      "concludedAt": "2026-10-28T16:00:00.000Z",
+      "evidence": [
+        {
+          "label": "Albedo vs Nd at fixed LWP",
+          "url": "",
+          "image": "img-aci-albedo"
+        }
+      ],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-saturate": {
+      "id": "aci-saturate",
+      "parentId": "aci-twomey",
+      "branch": "refuted",
+      "rq": null,
+      "seq": 4,
+      "links": [],
+      "requires": [],
+      "hypothesis": "The Nd response is hidden by retrieval saturation in thick clouds, not absent.",
+      "confidence": null,
+      "test": {
+        "method": "Repeat the regression with optically thin clouds only (τ < 15), where the retrieval does not saturate.",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "start": "",
+        "end": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-tracks": {
+      "id": "aci-tracks",
+      "parentId": "aci-lwp",
+      "branch": "supported",
+      "rq": null,
+      "seq": 5,
+      "links": [],
+      "requires": [
+        {
+          "id": "aci-lwp",
+          "need": "done"
+        }
+      ],
+      "hypothesis": "The negative LWP response is physical, not an artefact of retrieval errors or of meteorology that drives both aerosol and clouds: it is also found in ship tracks.",
+      "confidence": 60,
+      "test": {
+        "method": "Detect ship tracks in MODIS 2.1 µm imagery (2010–2022), pair each with the untouched cloud beside it, and compute the LWP change in non-raining scenes.",
+        "prediction": "LWP in tracks lower than beside them in non-raining scenes, by a slope close to −0.3.",
+        "supportedIf": "mean track slope < −0.15, CI excluding 0",
+        "refutedIf": "track slope ≥ 0",
+        "estimate": "5 weeks, track detection model to train",
+        "start": "2026-11-16",
+        "end": "2026-12-18",
+        "lockedAt": "2026-11-16T09:00:00.000Z",
+        "amendments": []
+      },
+      "milestone": true,
+      "status": "running",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "1 840 tracks detected so far; about a third in raining scenes.",
+      "comments": [
+        {
+          "id": "aci-c2",
+          "author": "Supervisor",
+          "at": "2026-11-25T14:30:00.000Z",
+          "text": "Ship tracks only show up in clouds that are thin and clean enough. Compare their LWP and Nd distributions with the regional ones before you generalise.",
+          "resolved": false
+        }
+      ],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-fraction": {
+      "id": "aci-fraction",
+      "parentId": null,
+      "branch": null,
+      "rq": "q-aci",
+      "seq": 6,
+      "links": [],
+      "requires": [
+        {
+          "id": "aci-twomey",
+          "need": "supported"
+        }
+      ],
+      "hypothesis": "More aerosol increases cloud cover by suppressing drizzle, which keeps closed-cell stratocumulus from breaking up into open cells.",
+      "confidence": 45,
+      "test": {
+        "method": "Track cloud scenes in geostationary (GOES) imagery for 24 h, and compare how often closed cells turn open at high and low initial Nd, with meteorology matched.",
+        "prediction": "Closed-to-open transitions at least 30 % less frequent in the top Nd tercile than in the bottom one.",
+        "supportedIf": "a reduction ≥ 30 %, CI excluding 0",
+        "refutedIf": "no difference (within ±10 %)",
+        "estimate": "6 weeks",
+        "start": "2027-01-11",
+        "end": "2027-02-19",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-les": {
+      "id": "aci-les",
+      "parentId": null,
+      "branch": null,
+      "rq": "q-les",
+      "seq": 7,
+      "links": [],
+      "requires": [
+        {
+          "id": "aci-lwp",
+          "need": "done"
+        },
+        {
+          "id": "aci-e3",
+          "need": "done"
+        }
+      ],
+      "hypothesis": "A large-eddy simulation of a stratocumulus case reproduces the observed LWP susceptibility within its uncertainty.",
+      "confidence": 50,
+      "test": {
+        "method": "Six LES runs of a nocturnal stratocumulus case (two meteorologies × three CCN levels: 50, 100, 200 cm⁻³), 24 h each; compute d ln LWP / d ln Nd as in the observations.",
+        "prediction": "Non-raining slope between −0.4 and −0.2.",
+        "supportedIf": "within the observed 95 % range",
+        "refutedIf": "of the opposite sign",
+        "estimate": "200 000 core-hours, 2 months",
+        "start": "2027-02-01",
+        "end": "2027-03-26",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-domain": {
+      "id": "aci-domain",
+      "parentId": "aci-les",
+      "branch": "refuted",
+      "rq": null,
+      "seq": 8,
+      "links": [],
+      "requires": [],
+      "hypothesis": "The LES misses the response because its domain is too small for the mesoscale organisation of the clouds.",
+      "confidence": null,
+      "test": {
+        "method": "Rerun the two extreme CCN cases on a domain 4 × larger (40 km).",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "start": "",
+        "end": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-erf": {
+      "id": "aci-erf",
+      "parentId": "aci-les",
+      "branch": "supported",
+      "rq": null,
+      "seq": 9,
+      "links": [],
+      "requires": [],
+      "hypothesis": "The regional radiative forcing from aerosol–cloud interactions over the SE Pacific is between −1.5 and −0.5 W/m², with the LWP adjustment offsetting a quarter to a half of the Twomey brightening.",
+      "confidence": null,
+      "test": {
+        "method": "Combine the observed and simulated susceptibilities with the change in aerosol since 1850 (from a reanalysis-constrained emission inventory) and CERES radiation, with a Monte Carlo over all uncertainties.",
+        "prediction": "ERFaci between −1.5 and −0.5 W/m²; adjustment offset 25–50 %.",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "start": "",
+        "end": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    }
+  },
+  "assets": {
+    "img-aci-nd": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiB2aWV3Qm94PSIwIDAgNDIwIDI2MCIgZm9udC1mYW1pbHk9IkhlbHZldGljYSwgQXJpYWwsIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iMjEwIiB5PSIyNCIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+RHJvcGxldCBudW1iZXIgdnMgYWVyb3NvbCwgU0UgUGFjaWZpYzwvdGV4dD48bGluZSB4MT0iNjAiIHkxPSIyMjAiIHgyPSIzOTUiIHkyPSIyMjAiIHN0cm9rZT0iIzMzMyIvPjxsaW5lIHgxPSI2MCIgeTE9IjQwIiB4Mj0iNjAiIHkyPSIyMjAiIHN0cm9rZT0iIzMzMyIvPjxsaW5lIHgxPSI1NiIgeTE9IjIwOS41IiB4Mj0iMzk1IiB5Mj0iMjA5LjUiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIyMTMuNSIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+My41PC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjE1NyIgeDI9IjM5NSIgeTI9IjE1NyIgc3Ryb2tlPSIjZTVlNWU1Ii8+PHRleHQgeD0iNTAiIHk9IjE2MSIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+NC4wPC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjEwNC40OTk5OTk5OTk5OTk5OSIgeDI9IjM5NSIgeTI9IjEwNC40OTk5OTk5OTk5OTk5OSIgc3Ryb2tlPSIjZTVlNWU1Ii8+PHRleHQgeD0iNTAiIHk9IjEwOC40OTk5OTk5OTk5OTk5OSIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+NC41PC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjUyIiB4Mj0iMzk1IiB5Mj0iNTIiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSI1NiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+NS4wPC90ZXh0Pjx0ZXh0IHg9IjEyMSIgeT0iMjM2IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjNTU1Ij4tMjwvdGV4dD48dGV4dCB4PSIyMDYiIHk9IjIzNiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzU1NSI+LTE8L3RleHQ+PHRleHQgeD0iMjkxIiB5PSIyMzYiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM1NTUiPjA8L3RleHQ+PGxpbmUgeDE9Ijc4LjUiIHkxPSIyMDMuMiIgeDI9IjM2Ny41IiB5Mj0iNTMuMDQ5OTk5OTk5OTk5OTU1IiBzdHJva2U9IiNjMjQxM2IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWRhc2hhcnJheT0iNSA0Ii8+PGxpbmUgeDE9Ijg3LjAwMDAwMDAwMDAwMDAxIiB5MT0iMTg4Ljg5OTk5OTk5OTk5OTk4IiB4Mj0iODcuMDAwMDAwMDAwMDAwMDEiIHkyPSIyMDQuODk5OTk5OTk5OTk5OTgiIHN0cm9rZT0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9Ijg3LjAwMDAwMDAwMDAwMDAxIiBjeT0iMTk2Ljg5OTk5OTk5OTk5OTk4IiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjEyMSIgeTE9IjE3MS4wNDk5OTk5OTk5OTk5OCIgeDI9IjEyMSIgeTI9IjE4Ny4wNDk5OTk5OTk5OTk5OCIgc3Ryb2tlPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMTIxIiBjeT0iMTc5LjA0OTk5OTk5OTk5OTk4IiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjE1NSIgeTE9IjE1NS4zIiB4Mj0iMTU1IiB5Mj0iMTcxLjMiIHN0cm9rZT0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9IjE1NSIgY3k9IjE2My4zIiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjE4OSIgeTE9IjEzNi4zOTk5OTk5OTk5OTk5OCIgeDI9IjE4OSIgeTI9IjE1Mi4zOTk5OTk5OTk5OTk5OCIgc3Ryb2tlPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMTg5IiBjeT0iMTQ0LjM5OTk5OTk5OTk5OTk4IiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjIyMyIgeTE9IjEyMC42NTAwMDAwMDAwMDAwMyIgeDI9IjIyMyIgeTI9IjEzNi42NTAwMDAwMDAwMDAwMyIgc3Ryb2tlPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMjIzIiBjeT0iMTI4LjY1MDAwMDAwMDAwMDAzIiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjI1NyIgeTE9IjEwMC42OTk5OTk5OTk5OTk5OSIgeDI9IjI1NyIgeTI9IjExNi42OTk5OTk5OTk5OTk5OSIgc3Ryb2tlPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMjU3IiBjeT0iMTA4LjY5OTk5OTk5OTk5OTk5IiByPSI0IiBmaWxsPSIjNGE2ZmE1Ii8+PGxpbmUgeDE9IjI5MSIgeTE9Ijg0Ljk0OTk5OTk5OTk5OTk2IiB4Mj0iMjkxIiB5Mj0iMTAwLjk0OTk5OTk5OTk5OTk2IiBzdHJva2U9IiM0YTZmYTUiLz48Y2lyY2xlIGN4PSIyOTEiIGN5PSI5Mi45NDk5OTk5OTk5OTk5NiIgcj0iNCIgZmlsbD0iIzRhNmZhNSIvPjxsaW5lIHgxPSIzMjUiIHkxPSI2NSIgeDI9IjMyNSIgeTI9IjgxIiBzdHJva2U9IiM0YTZmYTUiLz48Y2lyY2xlIGN4PSIzMjUiIGN5PSI3MyIgcj0iNCIgZmlsbD0iIzRhNmZhNSIvPjxsaW5lIHgxPSIzNTkuMDAwMDAwMDAwMDAwMDYiIHkxPSI1MS4zNTAwMDAwMDAwMDAwMiIgeDI9IjM1OS4wMDAwMDAwMDAwMDAwNiIgeTI9IjY3LjM1MDAwMDAwMDAwMDAyIiBzdHJva2U9IiM0YTZmYTUiLz48Y2lyY2xlIGN4PSIzNTkuMDAwMDAwMDAwMDAwMDYiIGN5PSI1OS4zNTAwMDAwMDAwMDAwMiIgcj0iNCIgZmlsbD0iIzRhNmZhNSIvPjx0ZXh0IHg9IjIxMCIgeT0iMjU0IiBmb250LXNpemU9IjExLjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMzMzMiPmxuIGFlcm9zb2wgaW5kZXg8L3RleHQ+PHRleHQgeD0iMTYiIHk9IjEzMCIgZm9udC1zaXplPSIxMS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMzMzIiB0cmFuc2Zvcm09InJvdGF0ZSgtOTAgMTYgMTMwKSI+bG4gTmQgKGNt4oG7wrMpPC90ZXh0Pjx0ZXh0IHg9IjM4MCIgeT0iNjIiIGZvbnQtc2l6ZT0iMTIiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiNjMjQxM2IiPnNsb3BlIDAuNDIgKDAuMzbigJMwLjQ4KTwvdGV4dD48L3N2Zz4=",
+    "img-aci-lwp": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiB2aWV3Qm94PSIwIDAgNDIwIDI2MCIgZm9udC1mYW1pbHk9IkhlbHZldGljYSwgQXJpYWwsIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iMjEwIiB5PSIyNCIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+TFdQIHN1c2NlcHRpYmlsaXR5LCBkIGxuIExXUCAvIGQgbG4gTmQ8L3RleHQ+PGxpbmUgeDE9IjYwIiB5MT0iMjIwIiB4Mj0iMzk1IiB5Mj0iMjIwIiBzdHJva2U9IiMzMzMiLz48bGluZSB4MT0iNjAiIHkxPSI0MCIgeDI9IjYwIiB5Mj0iMjIwIiBzdHJva2U9IiMzMzMiLz48bGluZSB4MT0iNTYiIHkxPSIyMTAiIHgyPSIzOTUiIHkyPSIyMTAiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIyMTQiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPi0wLjQ8L3RleHQ+PGxpbmUgeDE9IjU2IiB5MT0iMTcwIiB4Mj0iMzk1IiB5Mj0iMTcwIiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iMTc0IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0iZW5kIiBmaWxsPSIjNTU1Ij4tMC4yPC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjEzMCIgeDI9IjM5NSIgeTI9IjEzMCIgc3Ryb2tlPSIjOTk5Ii8+PHRleHQgeD0iNTAiIHk9IjEzNCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+MC4wPC90ZXh0PjxsaW5lIHgxPSI1NiIgeTE9IjkwIiB4Mj0iMzk1IiB5Mj0iOTAiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSI5NCIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9ImVuZCIgZmlsbD0iIzU1NSI+MC4yPC90ZXh0PjxyZWN0IHg9Ijk1IiB5PSIxMzAiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MiIgZmlsbD0iIzRhNmZhNSIvPjxsaW5lIHgxPSIxMjUiIHkxPSIxODIiIHgyPSIxMjUiIHkyPSIyMDIiIHN0cm9rZT0iIzIyMiIvPjx0ZXh0IHg9IjEyNSIgeT0iMjE4IiBmb250LXNpemU9IjEyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjIyIj4tMC4zMTwvdGV4dD48dGV4dCB4PSIxMjUiIHk9IjEyNCIgZm9udC1zaXplPSIxMS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMzMzIj5Ob3QgcmFpbmluZzwvdGV4dD48cmVjdCB4PSIxOTUiIHk9Ijk0IiB3aWR0aD0iNjAiIGhlaWdodD0iMzYiIGZpbGw9IiMyZThiNTciLz48bGluZSB4MT0iMjI1IiB5MT0iODQiIHgyPSIyMjUiIHkyPSIxMDQiIHN0cm9rZT0iIzIyMiIvPjx0ZXh0IHg9IjIyNSIgeT0iNzgiIGZvbnQtc2l6ZT0iMTIiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyMjIiPiswLjE4PC90ZXh0Pjx0ZXh0IHg9IjIyNSIgeT0iMTQ2IiBmb250LXNpemU9IjExLjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMzMzMiPlJhaW5pbmc8L3RleHQ+PHJlY3QgeD0iMjk1IiB5PSIxMzAiIHdpZHRoPSI2MCIgaGVpZ2h0PSIyNCIgZmlsbD0iIzg1OGI5NCIvPjxsaW5lIHgxPSIzMjUiIHkxPSIxNDQiIHgyPSIzMjUiIHkyPSIxNjQiIHN0cm9rZT0iIzIyMiIvPjx0ZXh0IHg9IjMyNSIgeT0iMTgwIiBmb250LXNpemU9IjEyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjIyIj4tMC4xMjwvdGV4dD48dGV4dCB4PSIzMjUiIHk9IjEyNCIgZm9udC1zaXplPSIxMS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMzMzIj5BbGw8L3RleHQ+PC9zdmc+",
+    "img-aci-albedo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiB2aWV3Qm94PSIwIDAgNDIwIDI2MCIgZm9udC1mYW1pbHk9IkhlbHZldGljYSwgQXJpYWwsIHNhbnMtc2VyaWYiPjxyZWN0IHdpZHRoPSI0MjAiIGhlaWdodD0iMjYwIiBmaWxsPSIjZmZmIi8+PHRleHQgeD0iMjEwIiB5PSIyNCIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzIyMiI+Q2xvdWQgYWxiZWRvIHZzIE5kLCBhdCBmaXhlZCBMV1A8L3RleHQ+PGxpbmUgeDE9IjYwIiB5MT0iMjIwIiB4Mj0iMzk1IiB5Mj0iMjIwIiBzdHJva2U9IiMzMzMiLz48bGluZSB4MT0iNjAiIHkxPSI0MCIgeDI9IjYwIiB5Mj0iMjIwIiBzdHJva2U9IiMzMzMiLz48bGluZSB4MT0iNTYiIHkxPSIxODUiIHgyPSIzOTUiIHkyPSIxODUiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIxODkiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjAuMzwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSIxNTAiIHgyPSIzOTUiIHkyPSIxNTAiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIxNTQiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjAuNDwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSIxMTUiIHgyPSIzOTUiIHkyPSIxMTUiIHN0cm9rZT0iI2U1ZTVlNSIvPjx0ZXh0IHg9IjUwIiB5PSIxMTkiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjAuNTwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSI4MCIgeDI9IjM5NSIgeTI9IjgwIiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iODQiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjAuNjwvdGV4dD48bGluZSB4MT0iNTYiIHkxPSI0NS4wMDAwMDAwMDAwMDAwMyIgeDI9IjM5NSIgeTI9IjQ1LjAwMDAwMDAwMDAwMDAzIiBzdHJva2U9IiNlNWU1ZTUiLz48dGV4dCB4PSI1MCIgeT0iNDkuMDAwMDAwMDAwMDAwMDMiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJlbmQiIGZpbGw9IiM1NTUiPjAuNzwvdGV4dD48dGV4dCB4PSI5MS40OTAyNjY5OTcyNDgxNiIgeT0iMjM2IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjNTU1Ij4yNTwvdGV4dD48dGV4dCB4PSIxNTguMjQ1MTMzNDk4NjI0MDkiIHk9IjIzNiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzU1NSI+NTA8L3RleHQ+PHRleHQgeD0iMjI1IiB5PSIyMzYiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM1NTUiPjEwMDwvdGV4dD48dGV4dCB4PSIyOTEuNzU0ODY2NTAxMzc2IiB5PSIyMzYiIGZvbnQtc2l6ZT0iMTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM1NTUiPjIwMDwvdGV4dD48dGV4dCB4PSIzNTguNTA5NzMzMDAyNzUxOSIgeT0iMjM2IiBmb250LXNpemU9IjExIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjNTU1Ij40MDA8L3RleHQ+PHBvbHlsaW5lIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzlhYjNkNiIgc3Ryb2tlLXdpZHRoPSIyLjUiIHBvaW50cz0iOTEuNDkwMjY2OTk3MjQ4MTYsMTg1IDE1OC4yNDUxMzM0OTg2MjQwOSwxNzEgMjI1LDE1My41IDI5MS43NTQ4NjY1MDEzNzYsMTM2IDM1OC41MDk3MzMwMDI3NTE5LDExOC41Ii8+PGNpcmNsZSBjeD0iOTEuNDkwMjY2OTk3MjQ4MTYiIGN5PSIxODUiIHI9IjMuNSIgZmlsbD0iIzlhYjNkNiIvPjxjaXJjbGUgY3g9IjE1OC4yNDUxMzM0OTg2MjQwOSIgY3k9IjE3MSIgcj0iMy41IiBmaWxsPSIjOWFiM2Q2Ii8+PGNpcmNsZSBjeD0iMjI1IiBjeT0iMTUzLjUiIHI9IjMuNSIgZmlsbD0iIzlhYjNkNiIvPjxjaXJjbGUgY3g9IjI5MS43NTQ4NjY1MDEzNzYiIGN5PSIxMzYiIHI9IjMuNSIgZmlsbD0iIzlhYjNkNiIvPjxjaXJjbGUgY3g9IjM1OC41MDk3MzMwMDI3NTE5IiBjeT0iMTE4LjUiIHI9IjMuNSIgZmlsbD0iIzlhYjNkNiIvPjx0ZXh0IHg9IjgwIiB5PSI1OCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzlhYjNkNiI+4oCUIExXUCA0MOKAkzYwIGcvbcKyPC90ZXh0Pjxwb2x5bGluZSBmaWxsPSJub25lIiBzdHJva2U9IiM0YTZmYTUiIHN0cm9rZS13aWR0aD0iMi41IiBwb2ludHM9IjkxLjQ5MDI2Njk5NzI0ODE2LDE0MyAxNTguMjQ1MTMzNDk4NjI0MDksMTI1LjUwMDAwMDAwMDAwMDAxIDIyNSwxMDggMjkxLjc1NDg2NjUwMTM3Niw5MC41MDAwMDAwMDAwMDAwMyAzNTguNTA5NzMzMDAyNzUxOSw3Ni41Ii8+PGNpcmNsZSBjeD0iOTEuNDkwMjY2OTk3MjQ4MTYiIGN5PSIxNDMiIHI9IjMuNSIgZmlsbD0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9IjE1OC4yNDUxMzM0OTg2MjQwOSIgY3k9IjEyNS41MDAwMDAwMDAwMDAwMSIgcj0iMy41IiBmaWxsPSIjNGE2ZmE1Ii8+PGNpcmNsZSBjeD0iMjI1IiBjeT0iMTA4IiByPSIzLjUiIGZpbGw9IiM0YTZmYTUiLz48Y2lyY2xlIGN4PSIyOTEuNzU0ODY2NTAxMzc2IiBjeT0iOTAuNTAwMDAwMDAwMDAwMDMiIHI9IjMuNSIgZmlsbD0iIzRhNmZhNSIvPjxjaXJjbGUgY3g9IjM1OC41MDk3MzMwMDI3NTE5IiBjeT0iNzYuNSIgcj0iMy41IiBmaWxsPSIjNGE2ZmE1Ii8+PHRleHQgeD0iODAiIHk9IjczIiBmb250LXNpemU9IjExIiBmaWxsPSIjNGE2ZmE1Ij7igJQgODDigJMxMDA8L3RleHQ+PHBvbHlsaW5lIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFmM2I2NiIgc3Ryb2tlLXdpZHRoPSIyLjUiIHBvaW50cz0iOTEuNDkwMjY2OTk3MjQ4MTYsMTExLjUgMTU4LjI0NTEzMzQ5ODYyNDA5LDkzLjk5OTk5OTk5OTk5OTk5IDIyNSw3Ni41IDI5MS43NTQ4NjY1MDEzNzYsNjIuNSAzNTguNTA5NzMzMDAyNzUxOSw0OC41MDAwMDAwMDAwMDAwMyIvPjxjaXJjbGUgY3g9IjkxLjQ5MDI2Njk5NzI0ODE2IiBjeT0iMTExLjUiIHI9IjMuNSIgZmlsbD0iIzFmM2I2NiIvPjxjaXJjbGUgY3g9IjE1OC4yNDUxMzM0OTg2MjQwOSIgY3k9IjkzLjk5OTk5OTk5OTk5OTk5IiByPSIzLjUiIGZpbGw9IiMxZjNiNjYiLz48Y2lyY2xlIGN4PSIyMjUiIGN5PSI3Ni41IiByPSIzLjUiIGZpbGw9IiMxZjNiNjYiLz48Y2lyY2xlIGN4PSIyOTEuNzU0ODY2NTAxMzc2IiBjeT0iNjIuNSIgcj0iMy41IiBmaWxsPSIjMWYzYjY2Ii8+PGNpcmNsZSBjeD0iMzU4LjUwOTczMzAwMjc1MTkiIGN5PSI0OC41MDAwMDAwMDAwMDAwMyIgcj0iMy41IiBmaWxsPSIjMWYzYjY2Ii8+PHRleHQgeD0iODAiIHk9Ijg4IiBmb250LXNpemU9IjExIiBmaWxsPSIjMWYzYjY2Ij7igJQgMTIw4oCTMTYwPC90ZXh0Pjx0ZXh0IHg9IjIxMCIgeT0iMjU0IiBmb250LXNpemU9IjExLjUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMzMzMiPk5kIChjbeKBu8KzLCBsb2cgc2NhbGUpPC90ZXh0Pjwvc3ZnPg=="
+  }
+}

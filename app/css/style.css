@@ -463,6 +463,9 @@ button.danger { background: var(--refuted); border-color: var(--refuted); color:
 .popmenu .pm-title { font-size: 11.5px; color: var(--ink-3); padding: 4px 8px 6px; }
 .popmenu button { display: block; width: 100%; text-align: left; border-color: transparent; background: transparent; padding: 6px 8px; }
 .popmenu button:hover, .popmenu button:focus { background: var(--surface-2); }
+.popmenu .ex-item { max-width: 380px; padding: 8px 10px; }
+.popmenu .ex-item b { display: block; font-weight: 650; }
+.popmenu .ex-item .hint { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; white-space: normal; }
 
 /* requirements, dates, plots, clip in the panel */
 .date-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

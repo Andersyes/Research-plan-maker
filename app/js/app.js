@@ -360,10 +360,15 @@
     RT.panel.focusFirst();
   }
 
+  /* Pick one of the example plans (RT.examples) and open it. */
   async function openExample() {
-    if (!(await discardOK())) return;
-    load(RT.example());
-    toast('Example plan opened. Save it under a new name to keep your changes.');
+    const ex = RT.examples.length > 1
+      ? await RT.ui.menu($('btnExample'), 'Open an example plan', RT.examples.map((e) => ({ value: e, cls: 'ex-item',
+        html: `<b>${RT.util.esc(e.title)}</b><span class="hint">${RT.util.esc(e.blurb)}</span>` })))
+      : RT.examples[0];
+    if (!ex || !(await discardOK())) return;
+    load(ex.make());
+    toast(`Example “${ex.title}” opened. Save it under a new name to keep your changes.`);
   }
 
   /* `pending` gives {text, file, page} or null: from the Open dialog or a drop. */

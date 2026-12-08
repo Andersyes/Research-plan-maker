@@ -1,4 +1,6 @@
-/* Research Tree — the example plan (also in examples/greenhouse.research.json). */
+/* Research Tree — the example plans: a short one here (also in
+ * examples/greenhouse.research.json), the others in example-*.js. Each is
+ * listed in RT.examples, which the Example button offers. */
 (function (RT) {
   'use strict';
 
@@ -31,6 +33,8 @@
     for (let i = 0; i < 5; i++) o += `<text x="${X(i)}" y="238" font-size="11" text-anchor="middle" fill="#555">Day ${i + 1}</text>`;
     return o + '</svg>';
   }
+
+  RT.exampleKit = { plot, SVG_HEAD };
 
   RT.example = function () {
     // normalize() below fills every field left out here.
@@ -162,4 +166,10 @@
     plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, questions: plan.questions.slice(0, 1), context: plan.context, nodes: before } }];
     return RT.model.normalize(plan);
   };
+
+  RT.examples = [{
+    id: 'greenhouse', make: RT.example,
+    title: 'Slow tomatoes in greenhouse B',
+    blurb: 'A short horticulture study: why one greenhouse grows slower tomatoes. Small, to see how everything works.',
+  }];
 })(window.RT);
