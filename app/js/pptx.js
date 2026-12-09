@@ -228,16 +228,34 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
         }));
         return;
       }
+      if (it.kind === 'final') {   // a final conclusion: thick outline, in the accent colour once reached
+        const n = it.node, ps = M.pathState(plan, n, memo), on = ps === 'path', st = on ? PAL.accent : PAL.ink2;
+        const a = ps === 'off' ? 0.5 : 1;
+        const head = run(idx.tag(n.id, 'C'), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
+          + run('   ' + M.FINAL_ICON + ' Final conclusion', { size: pt(11), bold: true, color: st, font, alpha: a })
+          + run('   ' + M.FINAL_LABEL[ps], { size: pt(10.5), color: st, font, alpha: a });
+        const fs = parseFloat(it.c.font.split(' ')[1]);
+        const body = run(it.c.text.join(' '), { size: pt(fs), bold: true, color: it.c.empty ? PAL.ink3 : PAL.ink, italic: it.c.empty, font, alpha: a });
+        out.push(shape(ids.get(it), idx.tag(n.id, 'C'), X0(it.x), Y0(it.y), px(W), px(it.h), {
+          geom: 'roundRect', adj: E((14 / Math.min(W, it.h)) * 100000), fill: on ? PAL['accent-bg'] : PAL.surface2, fillAlpha: a, line: on ? PAL.accent : PAL.ink3, lineAlpha: a, lineW: Math.max(19050, 3 * s),
+          inset: [px(PADX), px(6), px(PADX - 2), px(4)], paras: para(head, { size: pt(12) }) + para(body, { before: pt(8), size: pt(fs) }),
+        }));
+        return;
+      }
       if (it.kind === 'recap') {   // what the question's tree found
         const r = it.c.r, RW = RT.tree.RECAP_W;
         const head = run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: PAL.ink, font: mono })
           + run('   Recap', { size: pt(12.5), bold: true, color: PAL.ink, font }) + run(`   ${r.tested} of ${r.total} tested`, { size: pt(11), color: PAL.ink2, font });
         const ps = [para(head, { size: pt(12) })];
         if (it.c.empty) ps.push(para(run(it.c.empty.join(' '), { size: pt(12), italic: true, color: PAL.ink3, font }), { before: pt(8), size: pt(12) }));
+        it.c.answers.forEach((row, k) => {   // the final conclusions reached
+          ps.push(para(run(row.tag + ' ', { size: pt(11), bold: true, color: PAL.accent, font: mono }) + run(M.FINAL_ICON + ' ', { size: pt(12), bold: true, color: PAL.accent, font })
+            + run(row.lines.join(' '), { size: pt(12), bold: true, color: row.empty ? PAL.ink3 : PAL.ink, italic: row.empty, font }), { before: pt(k ? 5 : 8), size: pt(12) }));
+        });
         it.c.rows.forEach((row, k) => {
           const c = PAL[row.n.outcome];
           ps.push(para(run(row.tag + ' ', { size: pt(11), bold: true, color: c, font: mono }) + run(M.ICON[row.n.outcome] + ' ', { size: pt(12), bold: true, color: c, font })
-            + run(row.lines.join(' '), { size: pt(12), color: row.empty ? PAL.ink3 : PAL.ink, italic: row.empty, font }), { before: pt(k ? 5 : 8), size: pt(12) }));
+            + run(row.lines.join(' '), { size: pt(12), color: row.empty ? PAL.ink3 : PAL.ink, italic: row.empty, font }), { before: pt(k ? 5 : it.c.answers.length ? 14 : 8), size: pt(12) }));
         });
         out.push(shape(ids.get(it), M.rqLabel(plan, it.q.id) + ' recap', X0(it.x), Y0(it.y), px(RW), px(it.h), {
           geom: 'roundRect', adj: E((14 / Math.min(RW, it.h)) * 100000), fill: '#ffffff', line: PAL.ink3, lineW: Math.max(9525, 1.5 * s),

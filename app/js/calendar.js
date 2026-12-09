@@ -159,6 +159,7 @@
     const out = [];
     for (const id of idx.order) {
       const n = plan.nodes[id];
+      if (n.final) continue;   // a final conclusion has no test to schedule
       out.push({ id, kind: 'hyp', tag: idx.tag(id), title: n.hypothesis.trim() || '(hypothesis not written)', span: M.span(n), milestone: n.milestone,
         color: M.visual(n), done: !!n.outcome || n.status === 'abandoned', rq: idx.rq[id], depth: idx.depth[id], requires: n.requires, node: n });
     }

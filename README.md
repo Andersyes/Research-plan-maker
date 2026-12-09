@@ -7,7 +7,8 @@ A tool for planning and following a research project as a tree of hypotheses.
 - When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C). The conclusion can also be drawn as a **box of its own** between the hypothesis and the next ones, so they clearly follow from what the test showed.
 - The path your results actually took is written out as the **research story**: what you learned, how you got there, what is open now. It can be copied or downloaded as Markdown, or printed to PDF.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
-- At the end of each research question's tree, a **recap** lists what its tests found: each result and its conclusion, in tree order.
+- Some pathways end with a definitive answer to the research question: a hypothesis at the end of a branch can be turned into a **final conclusion** (■), which ends the pathway there.
+- At the end of each research question's tree, a **recap** lists what its tests found: the final conclusions the results have reached first, then each result and its conclusion, in tree order.
 - The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them.
 
 ## Running it
@@ -24,7 +25,7 @@ Plans are saved as `.research.json` files wherever you choose: a project folder,
 To try it, click **Example** in the toolbar and pick one, or open a file from `examples/`:
 
 - **Slow tomatoes in greenhouse B** (`greenhouse.research.json`): a short horticulture study, small enough to see how everything works.
-- **Aerosol effects on marine stratocumulus** (`aerosol-clouds.research.json`): a PhD plan on aerosol–cloud–radiation interactions, with satellite analyses, ship tracks and large-eddy simulations, conclusion boxes, requirements, plots, a calendar of papers and talks, and a snapshot of the thesis proposal. Its numbers are made up.
+- **Aerosol effects on marine stratocumulus** (`aerosol-clouds.research.json`): a PhD plan on aerosol–cloud–radiation interactions, with satellite analyses, ship tracks and large-eddy simulations, conclusion boxes, final conclusions, requirements, plots, a calendar of papers and talks, and a snapshot of the thesis proposal. Its numbers are made up.
 
 You can also drop a plan file on the window to open it.
 
@@ -94,6 +95,7 @@ npm run desktop
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |
 | See what a research question has found | The **recap** box at the end of its tree lists each result with its conclusion, and how many hypotheses are tested. It updates by itself; write the conclusions in each hypothesis. Click it to open the question |
 | Put a conclusion between two hypotheses | Point at a hypothesis and click **+ C1** on the side its follow-ups leave from, or **+ Show as a box in the tree** under Conclusion in the side panel. The box shows the outcome and the conclusion; click it to write the conclusion, ✕ to take the box away (the conclusion stays with the hypothesis) |
+| End a pathway with an answer to the question | Select a hypothesis at the end of a branch → **■ Make it a final conclusion** (under Next hypotheses). Its text becomes the conclusion; write the answer it gives. **Turn back into a hypothesis** brings back its hypothesis, test and result. See [Final conclusions](#final-conclusions) |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
 | Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
 | Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
@@ -153,6 +155,16 @@ The calendar only changes dates. Taking a hypothesis off the calendar (Delete, *
 
 A hypothesis or an event can **require** something else first: that a test is done, that a hypothesis is supported or refuted, or that an event is done. Unlike **Follows from**, a requirement does not change where the hypothesis sits in the tree. Requirements show as "needs …" on the card and as dotted purple lines in the tree and the timeline. If the hypothesis is running or done while a requirement is not met, the card shows ⚠; if the requirement can no longer be met (the hypothesis it needs supported was refuted), the line turns red and the card shows ⚠ too.
 
+### Final conclusions
+
+Some pathways do not need another hypothesis: their result answers the research question. Select the hypothesis at the end of such a branch and click **■ Make it a final conclusion** under Next hypotheses (in Simple too). It becomes a box with a double outline, labelled like a conclusion (C1.2 instead of H1.2), holding the answer: its conclusion, or its hypothesis to start from, which you then rewrite.
+
+- **Reached** (in the accent colour) when the results on the way lead to it; **Pending** while a test on the way has no result; faded and **Not reached** when the results went another way.
+- It ends the pathway: no test, no dates, no follow-ups, and nothing can require it or follow from it. It can still follow from several results (**Follows from**, in Full).
+- Only a hypothesis with nothing after it can become one: no follow-ups, no hypothesis following from it, and no requirement on it.
+- The **recap** of its question lists the final conclusions reached first; the **research story** opens with them (**The answer**) and ends each line of inquiry with its final conclusion. They are left out of the calendar and of the "tested" counts.
+- **Turn back into a hypothesis** restores its hypothesis, test and result, which were kept; ⌘Z undoes either way.
+
 ### Copy and paste
 
 ⌘C on a hypothesis copies it with all its follow-ups (and their conclusions, requirements, plots and dates); **Copy the tree** in a research question's panel copies the whole question. Paste with ⌘V on a hypothesis (you choose the branch), on a research question, or with nothing selected (a new research question). The copy gets new IDs; links and requirements inside the copied part point to the copies, those to the rest of the plan are kept. You can paste into another plan: the clip goes through the system clipboard as JSON.
@@ -195,12 +207,12 @@ The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it sho
 
 ## File format
 
-A plan is one JSON file (`"format": "research-tree"`, `"version": 4`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 3 open without changes (their one `question` becomes the first of `questions`). A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
+A plan is one JSON file (`"format": "research-tree"`, `"version": 5`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 4 open without changes (the one `question` of versions 1 and 2 becomes the first of `questions`). Version 5 added `final`; Research Tree 0.6 and earlier cannot open it. A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
 
 ```jsonc
 {
   "format": "research-tree",
-  "version": 4,
+  "version": 5,
   "title": "…",
   "questions": [ { "id": "q1", "text": "…" }, { "id": "q-k3x0", "text": "…" } ],  // studied in parallel
   "context": "…",
@@ -242,6 +254,7 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 4`), UTF-8, wi
       "comments": [ … ],
       "collapsed": false,
       "conclusionBox": false,   // the conclusion drawn as a box between this hypothesis and its follow-ups
+      "final": false,           // a final conclusion: the pathway ends here; its text is "conclusion"
       "createdAt": "…"
     }
   },
@@ -259,7 +272,7 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | --- | --- |
 | `app/index.html` | The page |
 | `app/css/style.css` | Styles, light and dark, print |
-| `app/js/model.js` | Data model: IDs, outcomes, parents and links, requirements, events, plots, copy and paste, path state, comments, snapshots and comparison, loading and repairing files |
+| `app/js/model.js` | Data model: IDs, outcomes, parents and links, final conclusions, requirements, events, plots, copy and paste, path state, comments, snapshots and comparison, loading and repairing files |
 | `app/js/tree.js` | Tree view: layout, edges, pan and zoom |
 | `app/js/panel.js` | Side panel editor, its text size and width |
 | `app/js/story.js` | Research story, as HTML and Markdown |

@@ -34,6 +34,7 @@ ol.concl li { margin: 10px 0; display: grid; grid-template-columns: 64px 1fr; al
 .st-entry { --st: var(--ink-3); border-left: 3px solid var(--st); padding: 2px 0 2px 18px; margin: 22px 0; }
 .st-supported { --st: var(--supported); } .st-refuted { --st: var(--refuted); } .st-inconclusive { --st: var(--inconclusive); } .st-abandoned { --st: var(--abandoned); }
 .st-entry .via { font: 12.5px var(--font); color: var(--ink-3); margin: 0 0 2px; }
+.st-entry.st-final { --st: var(--accent); border-left: 5px double var(--st); } .st-entry.st-final p { font-weight: 600; }
 .st-entry h4 { font-size: 19px; margin: 0 0 6px; line-height: 1.35; }
 .st-entry h4 .lbl { color: var(--st); min-width: 0; margin-right: 6px; }
 .st-entry p { margin: 6px 0; }

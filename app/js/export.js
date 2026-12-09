@@ -9,7 +9,7 @@
   const esc = (s) => RT.util.esc(s);
   const PAL = {
     bg: '#ffffff', ink: '#1f2328', ink2: '#555d66', ink3: '#8a9099', line: '#d9d5cb', surface2: '#efede7',
-    req: '#7c5cc4',
+    req: '#7c5cc4', accent: '#3b5bdb', 'accent-bg': '#ebeffc',
     planned: '#858b94', running: '#2f6fd6', supported: '#2e8b57', refuted: '#c2413b', inconclusive: '#b7791f', abandoned: '#9a9fa6',
     'planned-bg': '#f0f1f3', 'running-bg': '#e7effc', 'supported-bg': '#e4f3ea', 'refuted-bg': '#fbe9e8', 'inconclusive-bg': '#fbf1dd', 'abandoned-bg': '#f0f0f0',
   };
@@ -67,9 +67,20 @@
         const text = n.conclusion.trim() || `${M.OUTCOME_LABEL[n.outcome].toLowerCase()}, no conclusion written`;
         return { tag, n, empty: !n.conclusion.trim(), ind, lines: wrap(text, F.line, w, Infinity, ind) };
       });
-      const empty = rows.length ? null : wrap('No results yet. Each test’s conclusion will be listed here.', F.line, w, 3);
-      const h = HEAD + 8 + (empty ? empty.length * LINE_LH : rows.reduce((s, x) => s + 6 + x.lines.length * LINE_LH, -6)) + 12;
-      return { hyp: [], rows, empty, r, h };
+      const answers = r.answers.map((n) => {   // the final conclusions reached, first
+        const tag = idx.tag(n.id, 'C'), ind = width(tag + ' ', F.tag) + 2 + width(M.FINAL_ICON + ' ', `700 12px ${FONT}`) + 2;
+        return { tag, n, empty: !n.conclusion.trim(), ind, lines: wrap(n.conclusion.trim() || 'final conclusion not written', `600 12px ${FONT}`, w, Infinity, ind) };
+      });
+      const empty = rows.length || answers.length ? null : wrap('No results yet. Each test’s conclusion will be listed here.', F.line, w, 3);
+      const block = (list) => list.reduce((s, x) => s + 6 + x.lines.length * LINE_LH, -6);
+      const ah = answers.length ? block(answers) + (rows.length ? 17 : 0) : 0;
+      const h = HEAD + 8 + (empty ? empty.length * LINE_LH : ah + (rows.length ? block(rows) : 0)) + 12;
+      return { hyp: [], rows, answers, empty, r, h };
+    }
+    if (it.kind === 'final') {   // the end of a pathway: its conclusion, in full
+      const n = it.node, f = `600 ${simple() ? 15 : 13}px ${FONT}`, lh = simple() ? 21 : 18;
+      const text = wrap(n.conclusion.trim() || 'Final conclusion not written', f, RT.tree.CARD_W - 6 - PAD_X * 2, 8);
+      return { hyp: [], rows: [], text, font: f, lh, empty: !n.conclusion.trim(), h: HEAD + 10 + text.length * lh + 12 };
     }
     if (it.kind === 'concl') {
       const n = it.node;
@@ -169,6 +180,7 @@
     // cards
     items.forEach((it, i) => {
       if (it.kind === 'concl') { o.push(conclBox(it, i, plan, idx, memo)); return; }
+      if (it.kind === 'final') { o.push(finalBox(it, i, plan, idx, memo)); return; }
       if (it.kind === 'recap') { o.push(recapBox(it, i, plan, idx)); return; }
       const n = it.node, W2 = RT.tree.CARD_W, h = it.h;
       const v = n ? M.visual(n) : null;
@@ -237,6 +249,29 @@
     return o.join('\n');
   }
 
+  /* A final conclusion: a double outline, in the accent colour once the results lead there. */
+  function finalBox(it, i, plan, idx, memo) {
+    const n = it.node, W2 = RT.tree.CARD_W, h = it.h, o = [];
+    const ps = M.pathState(plan, n, memo), on = ps === 'path';
+    const st = on ? PAL.accent : PAL.ink2, stBg = on ? PAL['accent-bg'] : PAL.surface2, edge = on ? PAL.accent : PAL.ink3;
+    o.push(`<g transform="translate(${it.x},${it.y})"${ps === 'off' ? ' opacity="0.5"' : ''}>`);
+    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="14"/></clipPath>`);
+    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/></g>`);
+    o.push(`<rect x="0.75" y="0.75" width="${W2 - 1.5}" height="${h - 1.5}" rx="14" fill="none" stroke="${edge}" stroke-width="1.2"/>`);
+    o.push(`<rect x="3.25" y="3.25" width="${W2 - 6.5}" height="${h - 6.5}" rx="11.5" fill="none" stroke="${edge}" stroke-width="1"/>`);
+    const tag = idx.tag(n.id, 'C');
+    o.push(`<text x="13" y="18" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${esc(tag)}</text>`);
+    o.push(`<text x="${13 + width(tag, F.hid) + 6}" y="18" font-size="11" font-weight="700" fill="${st}">${M.FINAL_ICON} Final conclusion</text>`);
+    o.push(`<text x="${W2 - 11}" y="18" font-size="10.5" text-anchor="end" fill="${st}">${esc(M.FINAL_LABEL[ps])}</text>`);
+    let y = HEAD + 10;
+    for (const line of it.c.text) {
+      y += it.c.lh;
+      o.push(`<text x="${PAD_X + 2}" y="${y - 5}" font-size="${it.c.font.split(' ')[1]}" font-weight="600"${it.c.empty ? ' font-style="italic"' : ''} fill="${it.c.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
+    }
+    o.push('</g>');
+    return o.join('\n');
+  }
+
   /* The recap at the end of a question's tree: each result and its conclusion. */
   function recapBox(it, i, plan, idx) {
     const W2 = RT.tree.RECAP_W, h = it.h, o = [], r = it.c.r;
@@ -252,8 +287,20 @@
     if (it.c.empty) {
       for (const line of it.c.empty) { y += LINE_LH; o.push(`<text x="${PAD_X}" y="${y - 4}" font-size="12" font-style="italic" fill="${PAL.ink3}">${esc(line)}</text>`); }
     }
-    it.c.rows.forEach((row, k) => {
+    it.c.answers.forEach((row, k) => {
       if (k) y += 6;
+      row.lines.forEach((line, j) => {
+        y += LINE_LH;
+        if (j === 0) {
+          o.push(`<text x="${PAD_X}" y="${y - 4}" font-family='${MONO}' font-size="11" font-weight="700" fill="${PAL.accent}">${esc(row.tag)}</text>`);
+          o.push(`<text x="${PAD_X + width(row.tag + ' ', F.tag) + 2}" y="${y - 4}" font-size="12" font-weight="700" fill="${PAL.accent}">${M.FINAL_ICON}</text>`);
+        }
+        o.push(`<text x="${PAD_X + (j === 0 ? row.ind : 0)}" y="${y - 4}" font-size="12" font-weight="600"${row.empty ? ' font-style="italic"' : ''} fill="${row.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
+      });
+    });
+    if (it.c.answers.length && it.c.rows.length) { y += 8; o.push(`<line x1="${PAD_X}" x2="${W2 - PAD_X}" y1="${y}" y2="${y}" stroke="${PAL.line}"/>`); y += 9 - 6; }
+    it.c.rows.forEach((row, k) => {
+      if (k || it.c.answers.length) y += 6;
       const c = PAL[row.n.outcome];
       row.lines.forEach((line, j) => {
         y += LINE_LH;

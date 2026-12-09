@@ -24,6 +24,7 @@
         if (seen.has(n.id)) return;
         seen.add(n.id);
         const via = reasons(n);
+        if (n.final) { entries.push({ n, via, kind: 'final' }); return; }   // the pathway ends with an answer
         if (n.status === 'abandoned') { entries.push({ n, via, kind: 'abandoned' }); return; }
         if (!n.outcome) { open.push({ n, via }); return; }
         entries.push({ n, via, kind: 'done' });
@@ -31,7 +32,7 @@
         for (const e of edges) {
           const c = plan.nodes[e.to];
           if (e.branch === n.outcome) walk(c);
-          else if (c.hypothesis.trim() && !notTakenMap.has(c.id)) notTakenMap.set(c.id, { n: c, via: n, branch: e.branch });
+          else if (!c.final && c.hypothesis.trim() && !notTakenMap.has(c.id)) notTakenMap.set(c.id, { n: c, via: n, branch: e.branch });
         }
       };
       walk(r);
@@ -39,13 +40,14 @@
     }
     const notTaken = [...notTakenMap.values()].filter((x) => !seen.has(x.n.id));
     const done = chapters.flatMap((c) => c.entries.filter((e) => e.kind === 'done'));
+    const answers = chapters.flatMap((c) => c.entries.filter((e) => e.kind === 'final').map((e) => e.n));
     const conclusions = done.filter((e) => e.n.conclusion.trim()).map((e) => e.n);
     const flags = [];
     for (const { n } of done) {
       if (!n.test.lockedAt) flags.push({ n, text: 'the outcome was recorded without a locked prediction' });
       if (n.test.amendments.length) flags.push({ n, text: `the prediction was amended ${n.test.amendments.length} time${n.test.amendments.length > 1 ? 's' : ''} after locking (${n.test.amendments.map((a) => a.reason).join('; ')})` });
     }
-    return { idx, chapters, open, notTaken, conclusions, flags, calibration: calibration(plan), stats: M.stats(plan) };
+    return { idx, chapters, open, notTaken, conclusions, answers, flags, calibration: calibration(plan), stats: M.stats(plan) };
   }
 
   /* How often hypotheses held up, by how confident you were before testing.
@@ -86,6 +88,10 @@
     if (plan.context.trim()) out.push(`<p>${txt(plan.context)}</p>`);
     out.push(`<p class="meta">${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${esc(RT.util.date(new Date().toISOString()))}</p>`);
 
+    if (s.answers.length) {
+      out.push(`<h2>${s.answers.length > 1 ? 'Answers' : 'The answer'}</h2>`);
+      out.push(`<ol class="concl answers">${s.answers.map((n) => `<li>${lbl(n, 'C')}<span>${multiQ ? `<i>${M.rqLabel(plan, M.rqOf(plan, n))}:</i> ` : ''}${n.conclusion.trim() ? txt(n.conclusion) : '<span class="empty">(final conclusion not written)</span>'}</span></li>`).join('')}</ol>`);
+    }
     out.push('<h2>What we have learned</h2>');
     out.push(s.conclusions.length
       ? `<ol class="concl">${s.conclusions.map((n) => `<li>${lbl(n, 'C')}<span>${txt(n.conclusion)}</span></li>`).join('')}</ol>`
@@ -137,6 +143,9 @@
   function entryHTML(e, lbl, txt, T) {
     const n = e.n, t = n.test;
     const via = e.via.length ? `<p class="via">Because ${viaText(e.via, T)}:</p>` : '';
+    if (e.kind === 'final') {
+      return `<div class="st-entry st-final">${via}<h4>${lbl(n, 'C')}Final conclusion</h4><p>${n.conclusion.trim() ? txt(n.conclusion) : '<span class="empty">(not written)</span>'}</p></div>`;
+    }
     const head = `<h4>${lbl(n, 'H')}${n.hypothesis.trim() ? txt(n.hypothesis) : '<span class="empty">(hypothesis not written)</span>'}</h4>`;
     if (e.kind === 'abandoned') {
       const why = n.notes.trim() || n.conclusion.trim();
@@ -172,6 +181,11 @@
     if (plan.context.trim()) o.push(plan.context.trim(), '');
     o.push(`_${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${D(new Date().toISOString())} with Research Tree_`, '');
 
+    if (s.answers.length) {
+      o.push(`## ${s.answers.length > 1 ? 'Answers' : 'The answer'}`, '');
+      s.answers.forEach((n) => o.push(`- **${T(n.id, 'C')}**${multiQ ? ` (${M.rqLabel(plan, M.rqOf(plan, n))})` : ''} — ${n.conclusion.trim() || '(final conclusion not written)'}`));
+      o.push('');
+    }
     o.push('## What we have learned', '');
     if (s.conclusions.length) s.conclusions.forEach((n) => o.push(`- **${T(n.id, 'C')}** — ${n.conclusion.trim()}`));
     else o.push('_No conclusions yet._');
@@ -186,6 +200,12 @@
       if (multi) o.push(`${multiQ ? '####' : '###'} Line of inquiry ${T(ch.root.id)}`, '');
       for (const e of ch.entries) {
         const n = e.n, t = n.test;
+        if (e.kind === 'final') {
+          o.push(`${'#'.repeat(3 + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id, 'C')} — Final conclusion`, '');
+          if (e.via.length) o.push(`_Because ${viaText(e.via, T)}._`, '');
+          o.push(n.conclusion.trim() || '_(not written)_', '');
+          continue;
+        }
         o.push(`${'#'.repeat(3 + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id)} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
         if (e.via.length) o.push(`_Because ${viaText(e.via, T)}._`, '');
         if (e.kind === 'abandoned') { o.push(`**Set aside.** ${sentence(n.notes || n.conclusion)}`.trim(), ''); continue; }

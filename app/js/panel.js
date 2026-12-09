@@ -100,7 +100,7 @@
     const scroll = scroller.scrollTop;
     const draft = host.querySelector('#f-comment');
     const keep = draft && lastSel === sel ? draft.value : '';
-    host.innerHTML = n ? nodeHTML(plan, n) : ev ? eventHTML(plan, ev) : planHTML(plan, sel);
+    host.innerHTML = n ? (n.final ? finalHTML(plan, n) : nodeHTML(plan, n)) : ev ? eventHTML(plan, ev) : planHTML(plan, sel);
     const c = host.querySelector('#f-comment');
     if (c && keep) c.value = keep;
     host.querySelectorAll('textarea').forEach(grow);
@@ -320,7 +320,7 @@
 
     // Follows from: the main parent, then extra links
     const reach = M.reachable(plan, n.id);
-    const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id));
+    const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id) && !plan.nodes[id].final);
     const main = n.parentId
       ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} ${idx.tag(n.parentId)}</span>
           <select id="f-branch" aria-label="Which result of ${idx.tag(n.parentId)} it follows" title="Change which result of ${idx.tag(n.parentId)} this hypothesis follows">${M.OUTCOMES.map((o) => `<option value="${o}"${o === n.branch ? ' selected' : ''}>if ${o}</option>`).join('')}</select>
@@ -408,7 +408,7 @@
 
       ${only(reqHTML(plan, n, idx))}
 
-      <div class="section"><h3>Next hypotheses</h3>${next}</div>
+      <div class="section"><h3>Next hypotheses</h3>${next}${finalOffer(plan, n, kids.length + linkedKids.length)}</div>
 
       <div class="section clip-row"><button type="button" data-act="clip-copy" title="Copy ${tag('H')} and everything below it (⌘C)">Copy</button>
         ${inCal ? '' : `<button type="button" data-act="clip-cut" title="Cut ${tag('H')} and everything below it, to paste it elsewhere (⌘X)">Cut</button>`}
@@ -418,6 +418,62 @@
       <div class="section">${inCal
         ? `${M.span(n) ? `<button type="button" data-act="dates-clear">Remove ${tag('H')} from the calendar</button> ` : ''}<p class="hint">The calendar only changes dates. ${tag('H')} can be deleted in the <a href="#" class="linklike" data-act="show-tree">Tree</a>.</p>`
         : `<button type="button" class="danger-btn" data-act="delete">Delete ${tag('H')}${desc ? ` and its ${desc} follow-up${desc > 1 ? 's' : ''}` : ''}</button>`}</div>
+    </div>`;
+  }
+
+  /* On a hypothesis at the end of a branch: end the pathway with a final conclusion instead. */
+  function finalOffer(plan, n, follow) {
+    if (follow) return '';
+    const why = M.whyNotFinal(plan, n.id);
+    return `<div class="fin-row"><button type="button" data-act="final-on"${why ? ` disabled title="Not possible: ${esc(why)}"` : ''}>${M.FINAL_ICON} Make it a final conclusion</button>
+      <span class="hint">${why ? `Not possible: ${esc(why)}.` : 'If this pathway ends here with an answer to the research question. It needs no test and has no follow-ups; you can turn it back.'}</span></div>`;
+  }
+
+  /* ---------- a final conclusion: the end of a pathway ---------- */
+  function finalHTML(plan, n) {
+    const idx = M.index(plan), tag = idx.tag(n.id, 'C'), rq = M.rqOf(plan, n), ps = M.pathState(plan, n);
+    const short = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
+    const crumbs = [];
+    for (let c = n; c.parentId; c = plan.nodes[c.parentId]) {
+      const p = plan.nodes[c.parentId];
+      crumbs.unshift(`<a href="#" data-act="goto" data-id="${p.id}">${idx.tag(p.id)}</a><span class="cr-b b-${c.branch}" title="if ${c.branch}">${M.ICON[c.branch]}</span>›`);
+    }
+    crumbs.unshift(`<a href="#" data-act="goto" data-id="${rq}">${M.rqLabel(plan, rq)}</a>›`);
+    crumbs.push(`<span>${tag}</span>`);
+    const where = ps === 'path' ? 'The results lead here: this is an answer the plan has reached.'
+      : ps === 'pending' ? 'Reached if the results on the way lead here.' : 'The results went another way: this pathway was not taken.';
+    const full = !RT.mode.simple;
+    const main = n.parentId
+      ? `<div class="nx-row"><span class="nx-b b-${n.branch}">${M.ICON[n.branch]} ${idx.tag(n.parentId)}</span>
+          <select id="f-branch" aria-label="Which result of ${idx.tag(n.parentId)} it follows">${M.OUTCOMES.map((o) => `<option value="${o}"${o === n.branch ? ' selected' : ''}>if ${o}</option>`).join('')}</select>
+          <span class="hint">main parent</span></div>`
+      : `<div class="nx-row"><span class="hint">Follows from the research question directly.</span></div>`;
+    const links = n.links.map((l, i) => `<div class="nx-row"><span class="nx-b b-${l.branch}">${M.ICON[l.branch]} ${idx.tag(l.from)} ${l.branch}</span>
+      <a href="#" class="linklike" data-act="goto" data-id="${l.from}">show</a><span class="spacer"></span>
+      <button type="button" data-act="link-del" data-i="${i}">Remove</button></div>`).join('');
+    const reach = M.reachable(plan, n.id);
+    const eligible = idx.order.filter((id) => id !== n.id && !reach.has(id) && !plan.nodes[id].final);
+    const linkAdd = eligible.length ? `<div class="link-add">
+      <select id="f-link-from" aria-label="Hypothesis">${eligible.map((id) => `<option value="${id}">${idx.tag(id)} — ${esc(short(plan.nodes[id].hypothesis || '(not written)', 40))}</option>`).join('')}</select>
+      <select id="f-link-branch" aria-label="Outcome">${M.OUTCOMES.map((o) => `<option value="${o}">if ${o}</option>`).join('')}</select>
+      <button type="button" data-act="link-add">Add</button></div>` : '';
+    const inCal = h.getView() === 'calendar';
+    return `<div class="panel-inner fin-panel fs-${ps}">
+      <div class="p-head"><span class="p-id">${tag}</span><span class="p-badge">${M.FINAL_ICON} Final conclusion · ${M.FINAL_LABEL[ps]}</span></div>
+      <nav class="crumbs">${crumbs.join(' ')}</nav>
+      <div class="field"><label for="f-concl">Conclusion <span class="hint">the answer this pathway gives to ${M.rqLabel(plan, rq)}</span></label>
+        <textarea id="f-concl" data-bind="conclusion" rows="4" placeholder="What the research question's answer is, if the results lead here">${esc(n.conclusion)}</textarea></div>
+      <p class="hint">${where} A final conclusion ends its pathway: it has no test and no follow-ups. The recap lists it once it is reached.</p>
+      <div class="section fin-row"><button type="button" data-act="final-off">Turn back into a hypothesis</button>
+        <span class="hint">Its hypothesis${n.hypothesis.trim() ? ` (“${esc(short(n.hypothesis.trim(), 60))}”)` : ''}, test and result were kept.</span></div>
+      ${full ? `<div class="section"><h3>Follows from</h3>${main}${links}
+        ${linkAdd ? `<p class="hint">When another result also leads to this conclusion, add it here. It is drawn as a dashed line.</p>${linkAdd}` : ''}</div>
+      <div class="section"><h3>Notes</h3>
+        <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Caveats, what would change it…">${esc(n.notes)}</textarea></div>
+      ${commentsHTML(n.comments)}` : ''}
+      <div class="section clip-row"><button type="button" data-act="clip-copy" title="Copy ${tag} (⌘C)">Copy</button>
+        ${inCal ? '' : `<button type="button" data-act="clip-cut" title="Cut ${tag}, to paste it elsewhere (⌘X)">Cut</button>`}</div>
+      <div class="section">${inCal ? '' : `<button type="button" class="danger-btn" data-act="delete">Delete ${tag}</button>`}</div>
     </div>`;
   }
 
@@ -574,9 +630,10 @@
       }
       case 'link-del': n.links.splice(+a.dataset.i, 1); break;
       case 'add-child': h.addHypothesis(n.id, a.dataset.b); return;
+      case 'final-on': case 'final-off': h.setFinal(n.id, act === 'final-on'); return;
       case 'delete': {
         if (h.getView() === 'calendar') return;   // hypotheses are deleted in the tree only
-        const L = M.index(plan).tag(n.id);
+        const L = M.index(plan).tag(n.id, n.final ? 'C' : 'H');
         const d = M.removeNode(JSON.parse(JSON.stringify(plan)), n.id) - 1;   // follow-ups linked from elsewhere stay
         const kept = M.descendants(plan, n.id).length - d;
         const ok = await RT.ui.confirm(`Delete ${L}${d ? ` and ${d} follow-up${d > 1 ? 's' : ''}` : ''}?${kept ? ` ${kept} follow-up${kept > 1 ? 's' : ''} also linked from elsewhere will stay, moved there.` : ''} You can undo this with ⌘Z.`, { title: 'Delete', okLabel: 'Delete', danger: true });

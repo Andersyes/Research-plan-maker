@@ -65,8 +65,9 @@
     const top = { key: 'top', kind: 'top', depth: -1, children: [], parent: null, h: 0 };
     const count = (id) => idx.children(id).reduce((s, k) => s + 1 + count(k.id), 0);
     const make = (n, parent) => {
-      const it = { key: n.id, kind: 'node', node: n, depth: idx.depth[n.id], children: [], parent };
+      const it = { key: n.id, kind: n.final ? 'final' : 'node', node: n, depth: idx.depth[n.id], children: [], parent };
       items.push(it); parent.children.push(it);
+      if (n.final) return;   // a final conclusion ends the pathway: no box, no follow-ups
       // its conclusion as a box of its own: the follow-ups then leave from it
       let from = it;
       if (n.conclusionBox && !simple()) {
@@ -145,9 +146,9 @@
       d.dataset.id = it.q.id; d.tabIndex = 0;
       d.title = 'Made from the conclusions of this tree: write them in each hypothesis';
       d.innerHTML = `<div class="card-head"><span class="hid">${M.rqLabel(plan, it.q.id)}</span><span class="recap-t">Recap</span><span class="badge">${r.tested} of ${r.total} tested</span></div>
-        <div class="card-body">${r.found.length
+        <div class="card-body">${r.answers.length ? `<ul class="recap-list recap-answers">${r.answers.map((n) => `<li class="answer"><span class="tag">${idx.tag(n.id, 'C')}</span><b class="rc-o">${M.FINAL_ICON}</b>${n.conclusion.trim() ? esc(n.conclusion) : '<span class="placeholder">final conclusion not written</span>'}</li>`).join('')}</ul>` : ''}${r.found.length
           ? `<ul class="recap-list">${r.found.map((n) => `<li class="b-${n.outcome}"><span class="tag">${idx.tag(n.id)}</span><b class="rc-o">${M.ICON[n.outcome]}</b>${n.conclusion.trim() ? esc(n.conclusion) : `<span class="placeholder">${M.OUTCOME_LABEL[n.outcome].toLowerCase()}, no conclusion written</span>`}</li>`).join('')}</ul>`
-          : '<div class="placeholder">No results yet. Each test’s conclusion will be listed here.</div>'}</div>`;
+          : r.answers.length ? '' : '<div class="placeholder">No results yet. Each test’s conclusion will be listed here.</div>'}</div>`;
       return d;
     }
     if (it.kind === 'concl') {
@@ -159,6 +160,16 @@
       d.innerHTML = `<div class="card-head"><span class="hid">${idx.tag(n.id, 'C')}</span><span class="badge">${o ? RT.model.ICON[o] + ' ' + RT.model.OUTCOME_LABEL[o] : 'Not concluded yet'}</span>
         <button type="button" class="cbox-x" data-cbox-off="${n.id}" title="Remove the box (the conclusion stays with ${idx.tag(n.id)})" aria-label="Remove the conclusion box">✕</button></div>
         <div class="card-body"><div class="card-concl">${n.conclusion.trim() ? esc(n.conclusion) : `<span class="placeholder">What did ${idx.tag(n.id)} show?</span>`}</div></div>`;
+      return d;
+    }
+    if (it.kind === 'final') {   // a final conclusion: where this pathway ends, an answer to the question
+      const n = it.node, M = RT.model, ps = M.pathState(plan, n, memo);
+      const d = document.createElement('div');
+      d.className = `card final fs-${ps} ps-${ps}` + (sel === n.id ? ' selected' : '');
+      d.dataset.id = n.id; d.tabIndex = 0;
+      d.title = `Final conclusion: this pathway ends here, with an answer to ${M.rqLabel(plan, idx.rq[n.id])}`;
+      d.innerHTML = `<div class="card-head"><span class="hid">${idx.tag(n.id, 'C')}</span><span class="fin-t">${M.FINAL_ICON} Final conclusion</span>${!RT.mode.simple ? cmt(openCount(n.comments)) : ''}<span class="badge">${M.FINAL_LABEL[ps]}</span></div>
+        <div class="card-body"><div class="card-concl">${n.conclusion.trim() ? esc(n.conclusion) : '<span class="placeholder">Write the conclusion…</span>'}</div></div>`;
       return d;
     }
     const n = it.node, tag = (l) => idx.tag(n.id, l);
@@ -369,7 +380,7 @@
     // extra parents: dashed, from wherever that parent sits (skipped while
     // hidden, and in the Simple view)
     for (const it of simple() ? [] : items) {
-      if (it.kind !== 'node' || !it.node.links.length) continue;
+      if ((it.kind !== 'node' && it.kind !== 'final') || !it.node.links.length) continue;
       it.node.links.forEach((l, i) => {
         const p = byKey[l.from];
         if (!p) return;
@@ -544,6 +555,7 @@
   function levelList(plan, idx, items, size) {
     const lv = {};
     for (const n of Object.values(plan.nodes)) {
+      if (n.final) continue;   // not hypotheses: nothing to test
       const d = idx.depth[n.id];
       const l = lv[d] = lv[d] || { n: 0, t: 0 };
       l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
@@ -559,6 +571,7 @@
       const l = lv[d];
       if (l && simple()) out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // no results in Simple
       else if (l) out.push(Object.assign(at(d), { text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
+      else out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // final conclusions only
     }
     if (size.recap) {
       const b = size.recap;

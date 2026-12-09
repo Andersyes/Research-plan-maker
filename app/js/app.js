@@ -258,6 +258,20 @@
   }
 
   /* Select a hypothesis and put the cursor in its conclusion. */
+  /* A hypothesis at the end of a branch becomes a final conclusion (the
+   * pathway ends there with an answer to the question), or back. */
+  function setFinal(id, on) {
+    const n = S.plan.nodes[id];
+    if (!n) return;
+    if (on && M.whyNotFinal(S.plan, id)) { toast('It cannot be a final conclusion: ' + M.whyNotFinal(S.plan, id) + '.'); return; }
+    if (!M.setFinal(S.plan, id, on)) return;
+    S.reveal = id;
+    change();
+    RT.panel.render();
+    if (on) { RT.panel.focusConclusion(); toast('Now a final conclusion: this pathway ends here. Write the answer it gives.'); }
+    else toast('Back to a hypothesis, with its test and result as they were.');
+  }
+
   function editConclusion(id) {
     if (!S.plan.nodes[id]) return;
     select(id);
@@ -304,6 +318,7 @@
     if (!c) { toast('Nothing to paste: copy a hypothesis or a research question first (⌘C).'); return; }
     const plan = S.plan, idx = M.index(plan);
     let target = null;
+    if (plan.nodes[S.sel] && plan.nodes[S.sel].final) { toast('Nothing follows a final conclusion: select a hypothesis or a research question to paste into.'); return; }
     if (plan.nodes[S.sel]) {
       const card = anchor || document.querySelector(`.card[data-id="${S.sel}"]`);
       const b = await RT.ui.menu(card, `Paste ${clipName(c)} after ${idx.tag(S.sel)}`,
@@ -583,7 +598,7 @@
       getSelection: () => S.sel,
       getView: () => S.view,
       unschedule,
-      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, clip, paste, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, setFinal, clip, paste, openExample, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };

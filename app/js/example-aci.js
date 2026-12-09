@@ -157,10 +157,20 @@
           prediction: 'ERFaci between −1.5 and −0.5 W/m²; adjustment offset 25–50 %.',
         },
       }),
+      // final conclusions: where a pathway ends with an answer to its question
+      node('aci-answer', 10, 'aci-albedo', 'supported', {
+        final: true,
+        hypothesis: 'More aerosol brightens the deck, partly offset by thinner clouds.',
+        conclusion: 'For non-raining clouds, more aerosol brightens marine stratocumulus as the Twomey effect predicts, and the loss of liquid water takes back about a third of it. The ship tracks (H1.1a.1) still have to confirm the size of that offset.',
+      }),
+      node('aci-obs-only', 11, 'aci-domain', 'refuted', {
+        final: true,
+        conclusion: 'The LES cannot reproduce the response even on a larger domain: the forcing is estimated from the observations alone, with the model left out.',
+      }),
     ];
 
     const plan = {
-      format: 'research-tree', version: 4,
+      format: 'research-tree', version: 5,
       title: 'Aerosol effects on marine stratocumulus',
       questions: [
         { id: 'q-aci', text: 'How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?' },
@@ -187,7 +197,7 @@
     // The plan as proposed to the committee, before any result.
     const before = {};
     for (const n of nodes) {
-      if (n.id === 'aci-tracks' || n.id === 'aci-saturate' || n.id === 'aci-domain' || n.id === 'aci-erf') continue;
+      if (n.id === 'aci-tracks' || n.id === 'aci-saturate' || n.id === 'aci-domain' || n.id === 'aci-erf' || n.final) continue;
       before[n.id] = Object.assign({}, n, {
         status: 'planned', outcome: null, conclusion: '', concludedAt: null, evidence: [], notes: '', comments: undefined, conclusionBox: false,
         test: Object.assign({}, n.test, { lockedAt: null }),

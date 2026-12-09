@@ -12,7 +12,7 @@ window.RT = window.RT || {};
   'use strict';
 
   const FORMAT = 'research-tree';
-  const VERSION = 4;
+  const VERSION = 5;
   const FONTS = ['serif', 'sans', 'rounded', 'mono'];
   /* The tree's font: a CSS stack for the screen, SVG and PNG, and one font
    * that PowerPoint and Keynote have on macOS and Windows. */
@@ -68,7 +68,7 @@ window.RT = window.RT || {};
       hypothesis: '', confidence: null, test: emptyTest(), milestone: false,
       status: 'planned', outcome: null,
       conclusion: '', concludedAt: null,
-      evidence: [], notes: '', comments: [], collapsed: false, conclusionBox: false, createdAt: now(),
+      evidence: [], notes: '', comments: [], collapsed: false, conclusionBox: false, final: false, createdAt: now(),
     };
   }
 
@@ -76,6 +76,7 @@ window.RT = window.RT || {};
   function addHypothesis(plan, parentId, branch, rq) {
     if (parentId && !plan.nodes[parentId]) throw new Error('Unknown parent ' + parentId);
     if (parentId && !OUTCOMES.includes(branch)) throw new Error('A follow-up needs an outcome branch');
+    if (parentId && plan.nodes[parentId].final) throw new Error('A final conclusion has no follow-ups');
     const seq = ++plan.seq;
     const id = 'h' + seq + '-' + Math.random().toString(36).slice(2, 6);
     const n = makeNode(id, parentId || null, parentId ? branch : null, seq);
@@ -156,7 +157,7 @@ window.RT = window.RT || {};
   }
 
   function canLink(plan, n, fromId, branch) {
-    if (!plan.nodes[fromId] || fromId === n.id || !OUTCOMES.includes(branch)) return false;
+    if (!plan.nodes[fromId] || plan.nodes[fromId].final || fromId === n.id || !OUTCOMES.includes(branch)) return false;
     if (reachable(plan, n.id).has(fromId)) return false;                 // would make a loop
     return !parentsOf(plan, n).some((p) => p.from === fromId && p.branch === branch);
   }
@@ -204,7 +205,7 @@ window.RT = window.RT || {};
   /* No requirement on itself, on what follows from it, or in a circle. */
   function canRequire(plan, holderId, targetId, need) {
     const h = holder(plan, holderId), t = holder(plan, targetId);
-    if (!h || !t || holderId === targetId) return false;
+    if (!h || !t || holderId === targetId || t.final) return false;   // a final conclusion is not something to wait on
     if (plan.nodes[targetId] ? !NEEDS.includes(need) : need !== 'done') return false;
     if (plan.nodes[holderId] && reachable(plan, holderId).has(targetId)) return false;
     if ((h.requires || []).some((r) => r.id === targetId)) return false;
@@ -248,14 +249,52 @@ window.RT = window.RT || {};
     dropRequirementsOn(plan, new Set([id]));
   }
 
+  /* ---------- final conclusions ----------
+   * A hypothesis at the end of a branch can become a final conclusion: the
+   * pathway ends there with an answer to the research question. It keeps its
+   * place in the tree (parent and branch) and its text is `conclusion`; its
+   * hypothesis, test and result are kept, hidden, for turning it back. It has
+   * no follow-ups, no test and no dates, and nothing can wait on it. */
+  const FINAL_ICON = '■';
+  const FINAL_LABEL = { path: 'Reached', pending: 'Pending', off: 'Not reached' };   // pending: reached if the results on the way lead here
+  /* Why a hypothesis cannot become a final conclusion, or '' if it can. */
+  function whyNotFinal(plan, id) {
+    const n = plan.nodes[id];
+    if (!n || n.final) return 'not a hypothesis';
+    if (descendants(plan, id).length) return 'it has follow-ups: a final conclusion ends the pathway';
+    if (Object.values(plan.nodes).some((k) => k.links.some((l) => l.from === id))) return 'another hypothesis follows from it';
+    if (Object.values(plan.nodes).some((k) => k.requires.some((r) => r.id === id)) || (plan.events || []).some((e) => e.requires.some((r) => r.id === id))) return 'another hypothesis or an event requires it (remove that requirement first)';
+    return '';
+  }
+  /* Turns a hypothesis into a final conclusion (its conclusion, or else its
+   * hypothesis, becomes the text) or back. Returns false when it cannot. */
+  function setFinal(plan, id, on) {
+    const n = plan.nodes[id];
+    if (!n) return false;
+    if (on) {
+      if (whyNotFinal(plan, id)) return false;
+      n.final = true; n.conclusionBox = false; n.collapsed = false;
+      if (!n.conclusion.trim()) n.conclusion = n.hypothesis;
+      return true;
+    }
+    if (!n.final) return false;
+    n.final = false;
+    if (n.conclusion === n.hypothesis) n.conclusion = '';   // it was only the hypothesis, copied
+    return true;
+  }
+  const finals = (plan, idx) => idx.order.map((id) => plan.nodes[id]).filter((n) => n.final);
+
   /* What a question's tree has found so far, for the recap at its end: the
    * hypotheses with a result, in tree order, and how many are tested out of
-   * those not abandoned. */
+   * those not abandoned; and the final conclusions the results have reached
+   * (`answers`). */
   function recap(plan, rqId, idx) {
     idx = idx || index(plan);
-    const ns = idx.order.filter((id) => idx.rq[id] === rqId).map((id) => plan.nodes[id]);
+    const all = idx.order.filter((id) => idx.rq[id] === rqId).map((id) => plan.nodes[id]);
+    const ns = all.filter((n) => !n.final), memo = {};
     const found = ns.filter((n) => n.outcome);
-    return { total: ns.filter((n) => n.status !== 'abandoned').length, tested: found.length, found };
+    const answers = all.filter((n) => n.final && pathState(plan, n, memo) === 'path');
+    return { total: ns.filter((n) => n.status !== 'abandoned').length, tested: found.length, found, answers };
   }
 
   /* Takes a hypothesis's test or an event off the calendar: its dates go,
@@ -330,7 +369,7 @@ window.RT = window.RT || {};
   function pasteClip(plan, clip, target) {
     let rq = target.rq, newQ = null;
     if (target.newQuestion) { newQ = addQuestion(plan); newQ.text = clip.question ? clip.question.text : ''; rq = newQ.id; }
-    if (target.parentId && (!plan.nodes[target.parentId] || !OUTCOMES.includes(target.branch))) return null;
+    if (target.parentId && (!plan.nodes[target.parentId] || plan.nodes[target.parentId].final || !OUTCOMES.includes(target.branch))) return null;
     for (const [id, v] of Object.entries(clip.assets || {})) if (isImage(v) && !ASSETS.has(id)) ASSETS.set(id, v);
     const src = normNodes(clip.nodes, now(), plan.questions).nodes;
     const map = {};
@@ -500,7 +539,7 @@ window.RT = window.RT || {};
 
   function stats(plan) {
     const s = { total: 0, planned: 0, running: 0, supported: 0, refuted: 0, inconclusive: 0, abandoned: 0, tested: 0 };
-    for (const n of Object.values(plan.nodes)) { s.total++; s[visual(n)]++; if (n.outcome) s.tested++; }
+    for (const n of Object.values(plan.nodes)) { if (n.final) { s.finals = (s.finals || 0) + 1; continue; } s.total++; s[visual(n)]++; if (n.outcome) s.tested++; }
     return s;
   }
 
@@ -537,7 +576,7 @@ window.RT = window.RT || {};
     ['test.method', 'Method'], ['test.prediction', 'Prediction'],
     ['test.supportedIf', 'Supported if'], ['test.refutedIf', 'Refuted if'], ['test.estimate', 'Estimate'],
     ['test.start', 'Planned start'], ['test.end', 'Planned end'],
-    ['conclusion', 'Conclusion'],
+    ['conclusion', 'Conclusion'], ['final', 'Final conclusion'],
   ];
   const field = (n, path) => { const [a, b] = path.split('.'); const v = b ? n[a] && n[a][b] : n[a]; return v == null ? '' : v; };
 
@@ -607,6 +646,8 @@ window.RT = window.RT || {};
     n.comments = normComments(r.comments);
     n.collapsed = !!r.collapsed;
     n.conclusionBox = !!r.conclusionBox; // the conclusion drawn as its own box between this and its follow-ups
+    n.final = !!r.final;                 // a final conclusion: the pathway ends here
+    if (n.final) n.conclusionBox = false;
     n.createdAt = typeof r.createdAt === 'string' ? r.createdAt : fallbackDate;
     n.links = Array.isArray(r.links)
       ? r.links.filter((l) => l && typeof l.from === 'string' && OUTCOMES.includes(l.branch)).map((l) => ({ from: l.from, branch: l.branch }))
@@ -788,7 +829,7 @@ window.RT = window.RT || {};
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink, setBranch,
     EVENT_KINDS, EVENT_LABEL, NEEDS, NEED_LABEL, day, eventOf, holder, reqState, reqSummary, canRequire, addRequirement,
-    addEvent, removeEvent, clearDates, recap, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
+    addEvent, removeEvent, clearDates, recap, FINAL_ICON, FINAL_LABEL, whyNotFinal, setFinal, finals, span, putAsset, asset, assetIds, isImage, CLIP, copyClip, readClip, pasteClip,
     setStatus, setOutcome, lock, amend, stats,
     addComment, openComments, takeSnapshot, compare,
     normalize, serialize, parseText, pagePayload,

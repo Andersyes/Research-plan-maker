@@ -127,7 +127,7 @@
     ];
 
     const plan = {
-      format: 'research-tree', version: 4,
+      format: 'research-tree', version: 5,
       title: 'Slow tomatoes in greenhouse B',
       questions: [
         { id: 'q1', text: 'Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?' },

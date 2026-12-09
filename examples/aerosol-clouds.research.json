@@ -1,6 +1,6 @@
 {
   "format": "research-tree",
-  "version": 4,
+  "version": 5,
   "title": "Aerosol effects on marine stratocumulus",
   "questions": [
     {
@@ -17,7 +17,7 @@
   "direction": "lr",
   "createdAt": "2026-08-20T09:00:00.000Z",
   "updatedAt": "2026-12-01T10:00:00.000Z",
-  "seq": 9,
+  "seq": 11,
   "comments": [],
   "snapshots": [
     {
@@ -66,6 +66,7 @@
             "concludedAt": null,
             "evidence": [],
             "notes": "",
+            "final": false,
             "createdAt": "2026-08-20T09:00:00.000Z"
           },
           "aci-lwp": {
@@ -96,6 +97,7 @@
             "concludedAt": null,
             "evidence": [],
             "notes": "",
+            "final": false,
             "createdAt": "2026-08-20T09:00:00.000Z"
           },
           "aci-albedo": {
@@ -126,6 +128,7 @@
             "concludedAt": null,
             "evidence": [],
             "notes": "",
+            "final": false,
             "createdAt": "2026-08-20T09:00:00.000Z"
           },
           "aci-fraction": {
@@ -161,6 +164,7 @@
             "concludedAt": null,
             "evidence": [],
             "notes": "",
+            "final": false,
             "createdAt": "2026-08-20T09:00:00.000Z"
           },
           "aci-les": {
@@ -200,6 +204,7 @@
             "concludedAt": null,
             "evidence": [],
             "notes": "",
+            "final": false,
             "createdAt": "2026-08-20T09:00:00.000Z"
           }
         }
@@ -356,6 +361,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": true,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-lwp": {
@@ -403,6 +409,7 @@
       ],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-albedo": {
@@ -442,6 +449,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-saturate": {
@@ -475,6 +483,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-tracks": {
@@ -521,6 +530,7 @@
       ],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-fraction": {
@@ -559,6 +569,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-les": {
@@ -601,6 +612,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-domain": {
@@ -634,6 +646,7 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
       "createdAt": "2026-08-20T09:00:00.000Z"
     },
     "aci-erf": {
@@ -667,6 +680,75 @@
       "comments": [],
       "collapsed": false,
       "conclusionBox": false,
+      "final": false,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-answer": {
+      "id": "aci-answer",
+      "parentId": "aci-albedo",
+      "branch": "supported",
+      "rq": null,
+      "seq": 10,
+      "links": [],
+      "requires": [],
+      "hypothesis": "More aerosol brightens the deck, partly offset by thinner clouds.",
+      "confidence": null,
+      "test": {
+        "method": "",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "start": "",
+        "end": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "For non-raining clouds, more aerosol brightens marine stratocumulus as the Twomey effect predicts, and the loss of liquid water takes back about a third of it. The ship tracks (H1.1a.1) still have to confirm the size of that offset.",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "final": true,
+      "createdAt": "2026-08-20T09:00:00.000Z"
+    },
+    "aci-obs-only": {
+      "id": "aci-obs-only",
+      "parentId": "aci-domain",
+      "branch": "refuted",
+      "rq": null,
+      "seq": 11,
+      "links": [],
+      "requires": [],
+      "hypothesis": "",
+      "confidence": null,
+      "test": {
+        "method": "",
+        "prediction": "",
+        "supportedIf": "",
+        "refutedIf": "",
+        "estimate": "",
+        "start": "",
+        "end": "",
+        "lockedAt": null,
+        "amendments": []
+      },
+      "milestone": false,
+      "status": "planned",
+      "outcome": null,
+      "conclusion": "The LES cannot reproduce the response even on a larger domain: the forcing is estimated from the observations alone, with the model left out.",
+      "concludedAt": null,
+      "evidence": [],
+      "notes": "",
+      "comments": [],
+      "collapsed": false,
+      "conclusionBox": false,
+      "final": true,
       "createdAt": "2026-08-20T09:00:00.000Z"
     }
   },
