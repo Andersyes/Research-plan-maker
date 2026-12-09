@@ -9,6 +9,9 @@
   const M = RT.model;
   const esc = (s) => RT.util.esc(s);
   const DAY = 86400000, ROW = 30, HEAD = 46, LABEL_W = 290;
+  /* The timeline's rows stretch to fill the height on screen (never below ROW); the bars, diamonds and text grow
+     with them, up to BAR_MAX. */
+  const BAR_MAX = 30;
   const SCALES = { day: { px: 30, label: 'Days', pad: 10 }, week: { px: 10, label: 'Weeks', pad: 21 }, month: { px: 3.2, label: 'Months', pad: 45 } };
   const PREF = 'research-tree:calendar';
   const prefs = (() => { try { return Object.assign({ view: 'timeline', scale: 'week' }, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch (e) { return { view: 'timeline', scale: 'week' }; } })();
@@ -42,6 +45,27 @@
     el.calBody.addEventListener('dblclick', onDblClick);
     el.calBody.addEventListener('pointerdown', onPointerDown);
     el.calUndated.addEventListener('click', onClick);
+    // the timeline's rows follow the height: redraw when it changes (the window, the panel)
+    let lastH = 0, queued = false;
+    new ResizeObserver(() => {
+      const hh = el.calBody.clientHeight;
+      if (!hh || hh === lastH || queued) return;
+      lastH = hh;
+      if (prefs.view === 'month' || !el.calBody.classList.contains('timeline')) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; if (!el.calBody.querySelector('.dragging')) render(); });
+    }).observe(el.calBody);
+  }
+
+  /* The thickness of a horizontal scrollbar here (0 with overlay scrollbars). */
+  let sbH = null;
+  function scrollbarH() {
+    if (sbH == null) {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll';
+      document.body.appendChild(d); sbH = d.offsetHeight - d.clientHeight; d.remove();
+    }
+    return sbH;
   }
 
   function step(dir) {
@@ -141,8 +165,13 @@
     });
     rows.push({ group: true, text: 'Events', id: null, events: true });
     for (const x of list) if (x.kind === 'ev') rows.push(x);
-    rows.forEach((r, i) => { r.y = i * ROW; });
-    const H = rows.length * ROW;
+    const avail = el.calBody.clientHeight - HEAD - (LABEL_W + W > el.calBody.clientWidth ? scrollbarH() : 0) - 1;
+    const RH = Math.max(ROW, Math.floor(avail / rows.length));
+    const BH = Math.round(Math.min(BAR_MAX, 18 + (RH - ROW) * 0.4));     // bar height
+    const MS = BH - 2, bt = (RH - BH) / 2, mt = (RH - MS) / 2;           // diamond size; tops of bars and diamonds
+    const grow = (BH - 18) / (BAR_MAX - 18);                             // 0 → 1
+    rows.forEach((r, i) => { r.y = i * RH; });
+    const H = rows.length * RH;
 
     // the scale: months on top; weeks or days below
     const head = [], grid = [];
@@ -182,25 +211,25 @@
       r.x0 = x0; r.x1 = x0 + w;
       const single = r.span[0] === r.span[1];
       if (r.milestone && single) {
-        bars.push(`<div class="tl-ms ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0 + w / 2 - 8}px;top:${r.y + 7}px;--c:var(--${r.color})" title="${esc(barTitle(r))}"></div>`);
-        r.x0 = x0 + w / 2 - 8; r.x1 = x0 + w / 2 + 8;
-        bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + 7}px">${barLabel(r)}</span>`);
+        bars.push(`<div class="tl-ms ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0 + w / 2 - MS / 2}px;top:${r.y + mt}px;--c:var(--${r.color})" title="${esc(barTitle(r))}"></div>`);
+        r.x0 = x0 + w / 2 - MS / 2; r.x1 = x0 + w / 2 + MS / 2;
+        bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + RH / 2}px">${barLabel(r)}</span>`);
         continue;
       }
-      bars.push(`<div class="tl-bar ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0}px;width:${w}px;top:${r.y + 6}px;--c:var(--${r.color})" title="${esc(barTitle(r))}">
+      bars.push(`<div class="tl-bar ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0}px;width:${w}px;top:${r.y + bt}px;--c:var(--${r.color})" title="${esc(barTitle(r))}">
         <span class="tl-h l" data-drag="start"></span><span class="tl-bt">${w > 60 ? barLabel(r) : ''}</span><span class="tl-h r" data-drag="end"></span></div>`);
-      if (r.milestone) { bars.push(`<div class="tl-ms ${barCls(r, sel)}" data-sel="${r.id}" style="left:${x0 + w - 8}px;top:${r.y + 7}px;--c:var(--${r.color})"></div>`); r.x1 += 8; }
-      if (w <= 60) bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + 7}px">${barLabel(r)}</span>`);
+      if (r.milestone) { bars.push(`<div class="tl-ms ${barCls(r, sel)}" data-sel="${r.id}" style="left:${x0 + w - MS / 2}px;top:${r.y + mt}px;--c:var(--${r.color})"></div>`); r.x1 += MS / 2; }
+      if (w <= 60) bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + RH / 2}px">${barLabel(r)}</span>`);
     }
 
     // links: a follow-up after its parent, and every requirement
     const paths = [];
     const arrow = (p, q, cls, title) => {
       if (p.x1 == null || q.x0 == null) return;
-      const x1 = p.x1, y1 = p.y + ROW / 2, x2 = q.x0, y2 = q.y + ROW / 2;
+      const x1 = p.x1, y1 = p.y + RH / 2, x2 = q.x0, y2 = q.y + RH / 2;
       const d = x2 - x1 >= 16
         ? `M${x1},${y1} H${x1 + 8} V${y2} H${x2}`
-        : `M${x1},${y1} h8 V${y2 + (y2 > y1 ? -ROW / 2 : ROW / 2)} H${x2 - 8} V${y2} H${x2}`;
+        : `M${x1},${y1} h8 V${y2 + (y2 > y1 ? -RH / 2 : RH / 2)} H${x2 - 8} V${y2} H${x2}`;
       paths.push(`<path d="${d}" class="${cls}${x2 < x1 ? ' late' : ''}" marker-end="url(#tl-arr)"><title>${esc(title)}</title></path>`);
     };
     for (const r of rows) {
@@ -223,7 +252,7 @@
     const prevScroll = el.calBody.querySelector('.tl-scroll');
     const keep = prevScroll && !state.scrollToToday ? { l: prevScroll.scrollLeft, t: prevScroll.scrollTop, a: state.tl && state.tl.a } : null;
     el.calBody.className = 'cal-body timeline';
-    el.calBody.innerHTML = `<div class="tl-scroll"><div class="tl" style="width:${LABEL_W + W}px">
+    el.calBody.innerHTML = `<div class="tl-scroll"><div class="tl" style="width:${LABEL_W + W}px;--row:${RH}px;--bar:${BH}px;--ms:${MS}px;--grow:${grow.toFixed(3)}">
       <div class="tl-top"><div class="tl-corner"><span class="hint">${dated.length} of ${list.length} on the calendar · drag a bar to move it, its ends to change its dates</span></div>
         <div class="tl-head" style="width:${W}px">${head.join('')}</div></div>
       <div class="tl-mid"><div class="tl-labels" style="height:${H}px">${labels.join('')}</div>
