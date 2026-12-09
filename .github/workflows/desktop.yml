@@ -3,6 +3,8 @@
 # Run it by pushing a tag (git tag v0.3.0 && git push --tags), or by hand
 # from the Actions tab (Run workflow). Then check the draft release and
 # publish it.
+# Its notes come from release-notes/v<version>.md (version from package.json),
+# followed by the download instructions below.
 name: Desktop app
 
 on:
@@ -51,6 +53,18 @@ jobs:
 
       - run: npm install
 
+      # The release notes: release-notes/v<version>.md, if there is one.
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          f="release-notes/v$(node -p "require('./package.json').version").md"
+          {
+            echo 'body<<RELEASE_NOTES_END'
+            if [ -f "$f" ]; then cat "$f"; printf '\n---\n'; fi
+            echo 'RELEASE_NOTES_END'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,6 +72,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: Research Tree v__VERSION__
           releaseBody: |
+            ${{ steps.notes.outputs.body }}
             Desktop app for macOS, Windows and Linux. Pick the file for your system:
             - macOS, Apple silicon (M1 and later): the `aarch64.dmg`
             - macOS, Intel: the `x64.dmg`
