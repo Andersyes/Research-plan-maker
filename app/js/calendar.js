@@ -28,6 +28,83 @@
   const firstOfMonth = (s) => s.slice(0, 8) + '01';
   const nextMonth = (s, k) => { const d = fromDay(firstOfMonth(s)); return toDay(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (k == null ? 1 : k), 1))); };
 
+  /* ---------- the colour of each kind of event ----------
+   * The user's own choice, kept in this browser for every plan (it is a taste, not part of the plan), else the
+   * theme's. A chosen colour is the same in light and dark. The exports use the chosen colour, else the light one. */
+  const COLORS_KEY = 'research-tree:event-colors';
+  const KIND_LIGHT = { task: '#4a6fa5', writing: '#8a5a9e', presentation: '#c06a2b', meeting: '#2f8f8f', deadline: '#b03a5b', other: '#6b7280' };
+  const PRESETS = [
+    { label: 'Default', colors: null },
+    { label: 'Colour-blind safe', colors: { task: '#0072b2', writing: '#cc79a7', presentation: '#e69f00', meeting: '#009e73', deadline: '#d55e00', other: '#7f7f7f' } },
+    { label: 'Bright', colors: { task: '#2563eb', writing: '#9333ea', presentation: '#f97316', meeting: '#0d9488', deadline: '#e11d48', other: '#64748b' } },
+    { label: 'Soft', colors: { task: '#7c9cc4', writing: '#a98bbf', presentation: '#d49a6a', meeting: '#6fb3a8', deadline: '#c97b8e', other: '#9a9ea6' } },
+  ];
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const custom = (() => {
+    try {
+      const o = JSON.parse(localStorage.getItem(COLORS_KEY) || '{}'), out = {};
+      for (const k of Object.keys(KIND_LIGHT)) if (HEX.test(o[k] || '')) out[k] = o[k].toLowerCase();
+      return out;
+    } catch (e) { return {}; }
+  })();
+  const saveColors = () => { try { localStorage.setItem(COLORS_KEY, JSON.stringify(custom)); } catch (e) { /* this session only */ } };
+  /* text that reads on a filled bar of colour c: white, or ink on a light colour */
+  function onColor(c) {
+    const n = parseInt(c.slice(1), 16), lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return (1.05 / (L + 0.05)) >= 3 ? '#ffffff' : '#1f2328';
+  }
+  /* a kind's colour for the exports (light) */
+  const kindColor = (k) => custom[k] || KIND_LIGHT[k] || KIND_LIGHT.other;
+  function applyColors() {
+    const st = document.documentElement.style;
+    for (const k of Object.keys(KIND_LIGHT)) {
+      if (custom[k]) { st.setProperty('--k-' + k, custom[k]); st.setProperty('--k-' + k + '-on', onColor(custom[k])); }
+      else { st.removeProperty('--k-' + k); st.removeProperty('--k-' + k + '-on'); }
+    }
+    const b = document.getElementById('calColors');
+    if (b) b.querySelector('.kc-dots').innerHTML = Object.keys(KIND_LIGHT).map((k) => `<i style="background:var(--k-${k})"></i>`).join('');
+  }
+  applyColors();
+
+  /* The colours, edited in a small window by the Colours button: a picker per kind, presets, reset. */
+  function openColors(anchor) {
+    const d = document.createElement('dialog');
+    d.className = 'popmenu kc-pop';
+    const cur = (k) => custom[k] || getComputedStyle(document.documentElement).getPropertyValue('--k-' + k).trim() || KIND_LIGHT[k];
+    const fill = () => {
+      d.innerHTML = `<div class="pm-title">Colour of each kind of event. Yours, kept in this browser for every plan; the exports use them too.</div>
+        ${M.EVENT_KINDS.map((k) => `<div class="kc-row"><label><input type="color" data-k="${k}" value="${cur(k)}"> <span>${M.EVENT_LABEL[k]}</span></label>
+          <span class="kc-sample" style="--c:var(--k-${k});--on:var(--k-${k}-on, #fff)"><span class="kc-a">planned</span><span class="kc-b">done</span></span>
+          ${custom[k] ? `<button type="button" class="linklike" data-reset="${k}" title="Back to the default colour">Default</button>` : '<span class="kc-def">default</span>'}</div>`).join('')}
+        <div class="kc-presets"><span class="hint">Sets:</span>${PRESETS.map((p, i) => `<button type="button" data-preset="${i}">${p.label}</button>`).join('')}</div>
+        <div class="kc-foot"><button type="button" class="primary" data-close>Done</button></div>`;
+    };
+    const commit = () => { saveColors(); applyColors(); };
+    fill();
+    d.addEventListener('input', (e) => {
+      const k = e.target.dataset && e.target.dataset.k;
+      if (!k || !HEX.test(e.target.value)) return;
+      custom[k] = e.target.value.toLowerCase(); commit();
+    });
+    d.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.k) fill(); });   // the picker closed: show "Default"
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && b.dataset.reset) { delete custom[b.dataset.reset]; commit(); fill(); }
+      else if (b && b.dataset.preset) {
+        const p = PRESETS[+b.dataset.preset].colors;
+        for (const k of Object.keys(KIND_LIGHT)) { if (p) custom[k] = p[k]; else delete custom[k]; }
+        commit(); fill();
+      } else if ((b && b.hasAttribute('data-close')) || e.target === d) d.close();
+    });
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d);
+    d.showModal();
+    const r = anchor.getBoundingClientRect(), w = d.offsetWidth;
+    d.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+    d.style.top = r.bottom + 6 + 'px';
+  }
+
   const state = { month: firstOfMonth(today()), scrollToToday: true, tl: null };
   const el = {};
   let h = null;
@@ -41,6 +118,9 @@
     document.getElementById('calNext').onclick = () => step(1);
     document.getElementById('calToday').onclick = () => { state.month = firstOfMonth(today()); state.scrollToToday = true; render(); };
     document.getElementById('calAdd').onclick = () => addEvent();
+    const cb = document.getElementById('calColors');
+    cb.onclick = () => openColors(cb);
+    applyColors();
     el.calBody.addEventListener('click', onClick);
     el.calBody.addEventListener('dblclick', onDblClick);
     el.calBody.addEventListener('pointerdown', onPointerDown);
@@ -137,7 +217,7 @@
         return `<div class="mday${d.slice(0, 7) !== m0.slice(0, 7) ? ' out' : ''}${d === t ? ' today' : ''}${k > 4 ? ' we' : ''}" style="grid-column:${k + 1};grid-row:1 / -1" data-day="${d}"><span class="mnum">${Number(d.slice(8))}</span></div>`;
       }).join('');
       const bars = segs.map((s) => `<button type="button" class="mbar ${barCls(s.x, sel)}${s.a > s.x.span[0] ? ' cont-l' : ''}${s.b < s.x.span[1] ? ' cont-r' : ''}" data-sel="${s.x.id}"
-        style="grid-column:${diff(ws, s.a) + 1} / ${diff(ws, s.b) + 2};grid-row:${s.lane + 2};--c:var(--${s.x.color})" title="${esc(barTitle(s.x))}">${barLabel(s.x)}</button>`).join('');
+        style="grid-column:${diff(ws, s.a) + 1} / ${diff(ws, s.b) + 2};grid-row:${s.lane + 2};--c:var(--${s.x.color});--on:var(--${s.x.color}-on, #fff)" title="${esc(barTitle(s.x))}">${barLabel(s.x)}</button>`).join('');
       out.push(`<div class="mweek" style="grid-template-rows:24px repeat(${Math.max(lanes.length, 1)}, 22px) minmax(14px, 1fr)">${cells}${bars}</div>`);
     }
     out.push('</div>');
@@ -216,7 +296,7 @@
         bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + RH / 2}px">${barLabel(r)}</span>`);
         continue;
       }
-      bars.push(`<div class="tl-bar ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0}px;width:${w}px;top:${r.y + bt}px;--c:var(--${r.color})" title="${esc(barTitle(r))}">
+      bars.push(`<div class="tl-bar ${barCls(r, sel)}" data-sel="${r.id}" data-drag="move" style="left:${x0}px;width:${w}px;top:${r.y + bt}px;--c:var(--${r.color});--on:var(--${r.color}-on, #fff)" title="${esc(barTitle(r))}">
         <span class="tl-h l" data-drag="start"></span><span class="tl-bt">${w > 60 ? barLabel(r) : ''}</span><span class="tl-h r" data-drag="end"></span></div>`);
       if (r.milestone) { bars.push(`<div class="tl-ms ${barCls(r, sel)}" data-sel="${r.id}" style="left:${x0 + w - MS / 2}px;top:${r.y + mt}px;--c:var(--${r.color})"></div>`); r.x1 += MS / 2; }
       if (w <= 60) bars.push(`<span class="tl-after" style="left:${r.x1 + 4}px;top:${r.y + RH / 2}px">${barLabel(r)}</span>`);
@@ -350,5 +430,5 @@
 
   /* What the export draws: the view on screen, its scale and its month. */
   const view = () => ({ view: prefs.view === 'month' ? 'month' : 'timeline', scale: SCALES[prefs.scale] ? prefs.scale : 'week', month: state.month });
-  RT.calendar = { init, render, items, today, view, SCALES, days: { toDay, fromDay, addDays, diff, fmt, firstOfMonth, nextMonth } };
+  RT.calendar = { init, render, items, today, view, SCALES, kindColor, onColor, days: { toDay, fromDay, addDays, diff, fmt, firstOfMonth, nextMonth } };
 })(window.RT);

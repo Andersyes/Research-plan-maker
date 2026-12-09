@@ -9,7 +9,6 @@
   const M = RT.model;
   const esc = (s) => RT.util.esc(s);
   const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
-  const KIND = { 'k-task': '#4a6fa5', 'k-writing': '#8a5a9e', 'k-presentation': '#c06a2b', 'k-meeting': '#2f8f8f', 'k-deadline': '#b03a5b', 'k-other': '#6b7280' };
   const ACCENT = '#3b5bdb', LINE2 = '#e8e4db';
   const MARGIN = 40, TITLE_H = 84, LEGEND_H = 44;
   // timeline
@@ -18,7 +17,10 @@
   const CELL_W = 150, DAY_HEAD = 24, LANE = 22;
 
   let PAL, FONT;
-  const colorOf = (x) => (x.kind === 'hyp' ? PAL[x.color] : KIND[x.color]);
+  /* an event's colour is its kind's, as the user chose it (RT.calendar keeps them) */
+  const KIND = (kc) => RT.calendar.kindColor(kc.replace(/^k-/, ''));
+  const colorOf = (x) => (x.kind === 'hyp' ? PAL[x.color] : KIND(x.color));
+  const onOf = (x) => (x.kind === 'hyp' ? '#ffffff' : RT.calendar.onColor(colorOf(x)));
   /* c mixed with white: k of c (as the app's light bars) */
   function tint(c, k) {
     const n = parseInt(c.slice(1), 16), ch = (v) => Math.round(v * k + 255 * (1 - k));
@@ -153,7 +155,7 @@
       }
       s.push({ t: 'rect', x: r.bx, y, w: r.w, h: 18, rx: 5, fill: r.done ? c : tint(c, 0.18), stroke: r.late ? PAL.refuted : c, sw: r.late ? 1.5 : 1 });
       if (r.milestone) s.push({ t: 'diamond', cx: r.bx + r.w, cy: r.y + ROW / 2, r: 7, fill: r.done ? c : '#ffffff', stroke: c });
-      if (r.w > 60) s.push({ t: 'text', x: r.bx + 6, y, w: r.w - 12 - (r.milestone ? 8 : 0), h: 18, text: label, fit: true, size: 11.5, color: r.done ? '#ffffff' : PAL.ink });
+      if (r.w > 60) s.push({ t: 'text', x: r.bx + 6, y, w: r.w - 12 - (r.milestone ? 8 : 0), h: 18, text: label, fit: true, size: 11.5, color: r.done ? onOf(r) : PAL.ink });
       else after(r.x1 + 4);
     }
 
@@ -199,7 +201,7 @@
         const x = D.diff(ws, g.a) * CELL_W + 3, w = (D.diff(g.a, g.b) + 1) * CELL_W - 6, by = y + 24 + g.lane * LANE + 1, c = colorOf(g.x);
         const label = (g.x.milestone ? '◆ ' : '') + (g.x.kind === 'hyp' ? g.x.tag + ' ' : '') + g.x.title;
         s.push({ t: 'rect', x, y: by, w, h: 20, rx: 5, fill: g.x.done ? c : tint(c, 0.16), stroke: g.x.late ? PAL.refuted : c, sw: g.x.late ? 1.5 : 1 });
-        s.push({ t: 'text', x: x + 6, y: by, w: w - 12, h: 20, text: label, fit: true, size: 11.5, bold: g.x.milestone, color: g.x.done ? '#ffffff' : PAL.ink });
+        s.push({ t: 'text', x: x + 6, y: by, w: w - 12, h: 20, text: label, fit: true, size: 11.5, bold: g.x.milestone, color: g.x.done ? onOf(g.x) : PAL.ink });
       }
       y += RH;
     }
@@ -259,7 +261,7 @@
       lx += 14 + RT.exporter.width(t, `11px ${FONT}`) + 14;
     };
     for (const k of LEGEND_ST) item(PAL[k], k[0].toUpperCase() + k.slice(1));
-    for (const k of d.kinds) item(KIND['k-' + k], M.EVENT_LABEL[k]);
+    for (const k of d.kinds) item(KIND(k), M.EVENT_LABEL[k]);
     item(PAL.ink2, 'Milestone', true);
     o.push(`<text x="${W - MARGIN}" y="${ly}" font-size="11" text-anchor="end" fill="${PAL.ink3}">${esc(RT.util.date(new Date().toISOString()))} · Research Tree</text>`);
     o.push('</svg>');
@@ -306,7 +308,7 @@
       }
     }
     const legend = LEGEND_ST.map((st) => run('■ ', { size: 10, color: PAL[st] }) + run(st[0].toUpperCase() + st.slice(1) + '    ', { size: 10, color: PAL.ink2, font })).join('')
-      + d.kinds.map((kd) => run('■ ', { size: 10, color: KIND['k-' + kd] }) + run(M.EVENT_LABEL[kd] + '    ', { size: 10, color: PAL.ink2, font })).join('')
+      + d.kinds.map((kd) => run('■ ', { size: 10, color: KIND(kd) }) + run(M.EVENT_LABEL[kd] + '    ', { size: 10, color: PAL.ink2, font })).join('')
       + run('◆ ', { size: 10, color: PAL.ink2 }) + run('Milestone', { size: 10, color: PAL.ink2, font });
     out.push(shape(nid++, 'Legend', left, L.SH - 0.42 * IN, right - left, 0.28 * IN, { textBox: true, wrap: false, paras: para(legend, {}) }));
     out.push(shape(nid++, 'Credit', left, L.SH - 0.42 * IN, right - left, 0.28 * IN, { textBox: true, wrap: false,
