@@ -17,6 +17,47 @@
   const prefs = (() => { try { return Object.assign({ view: 'timeline', scale: 'week' }, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch (e) { return { view: 'timeline', scale: 'week' }; } })();
   const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) { /* this session only */ } };
 
+  /* ---------- whose planning is shown ----------
+   * Each item belongs to a research question, to a study or paper (its own events), or to the whole project. The ids
+   * hidden are a setting of this computer, kept for each project (by its creation date), not saved in the file. */
+  const HIDDEN_KEY = 'research-tree:calendar-hidden', PROJECT = 'project';
+  const allHidden = (() => { try { const o = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
+  const owner = (x) => x.rq || x.about || PROJECT;
+  /* every id that can be hidden: the questions, the studies that have events of their own, the whole project's events */
+  function owners(plan) {
+    const about = new Set(plan.events.map((e) => M.aboutOf(plan, e) || PROJECT));
+    return plan.studies.filter((s) => about.has(s.id)).map((s) => s.id).concat(plan.questions.map((q) => q.id), about.has(PROJECT) ? [PROJECT] : []);
+  }
+  const hiddenIn = (plan) => new Set(allHidden[plan.createdAt] || []);
+  function setHidden(plan, set) {
+    const known = new Set([PROJECT, ...plan.questions.map((q) => q.id), ...plan.studies.map((s) => s.id)]);
+    const ids = [...set].filter((id) => known.has(id));
+    delete allHidden[plan.createdAt];
+    if (ids.length) allHidden[plan.createdAt] = ids;
+    for (const k of Object.keys(allHidden).slice(0, -60)) delete allHidden[k];   // the latest projects are enough
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(allHidden)); } catch (e) { /* this session only */ }
+  }
+  /* Shows the planning of a question, a study or (null) the project again, when it was hidden. */
+  function reveal(id) {
+    const plan = h.getPlan(), set = hiddenIn(plan);
+    if (set.delete(id || PROJECT)) setHidden(plan, set);
+  }
+  /* "Paper 1, RQ3": what is shown when something is hidden, else ''. A study shown whole stands for its questions. */
+  function shownText(plan) {
+    const hid = hiddenIn(plan), all = owners(plan);
+    if (!all.some((id) => hid.has(id))) return '';
+    const on = new Set(all.filter((id) => !hid.has(id))), out = [];
+    for (const s of plan.studies) {
+      const ids = [s.id, ...M.questionsOf(plan, s.id).map((q) => q.id)].filter((id) => all.includes(id));
+      if (ids.length && ids.every((id) => on.has(id))) { out.push(M.studyLabel(plan, s.id)); ids.forEach((id) => on.delete(id)); }
+      else if (on.delete(s.id)) out.push(M.studyLabel(plan, s.id) + ' events');
+      for (const q of M.questionsOf(plan, s.id)) if (on.delete(q.id)) out.push(M.rqLabel(plan, q.id));
+    }
+    for (const q of plan.questions) if (on.has(q.id)) out.push(M.rqLabel(plan, q.id));
+    if (on.has(PROJECT)) out.push('project events');
+    return out.join(', ') || 'nothing';
+  }
+
   const pad2 = (v) => String(v).padStart(2, '0');
   const toDay = (d) => d.toISOString().slice(0, 10);
   const fromDay = (s) => new Date(s + 'T00:00:00Z');
@@ -73,7 +114,7 @@
     d.className = 'popmenu kc-pop';
     const cur = (k) => custom[k] || getComputedStyle(document.documentElement).getPropertyValue('--k-' + k).trim() || KIND_LIGHT[k];
     const fill = () => {
-      d.innerHTML = `<div class="pm-title">Colour of each kind of event. Yours, kept in this browser for every plan; the exports use them too.</div>
+      d.innerHTML = `<div class="pm-title">Colour of each kind of event. Yours, kept in this browser for every project; the exports use them too.</div>
         ${M.EVENT_KINDS.map((k) => `<div class="kc-row"><label><input type="color" data-k="${k}" value="${cur(k)}"> <span>${M.EVENT_LABEL[k]}</span></label>
           <span class="kc-sample" style="--c:var(--k-${k});--on:var(--k-${k}-on, #fff)"><span class="kc-a">planned</span><span class="kc-b">done</span></span>
           ${custom[k] ? `<button type="button" class="linklike" data-reset="${k}" title="Back to the default colour">Default</button>` : '<span class="kc-def">default</span>'}</div>`).join('')}
@@ -109,6 +150,59 @@
   const el = {};
   let h = null;
 
+  /* What to show, in a small window by the Show button: a box per study or paper, question, and for the project's events. */
+  function openShow(anchor) {
+    const d = document.createElement('dialog');
+    d.className = 'popmenu kc-pop cs-pop';
+    const plan = h.getPlan(), hid = hiddenIn(plan), all = owners(plan);
+    const count = {};
+    for (const x of items(plan, M.index(plan))) if (x.span) count[owner(x)] = (count[owner(x)] || 0) + 1;
+    const idsOf = (r) => (r.kind === 'study' ? [r.id, ...M.questionsOf(plan, r.id).map((q) => q.id)] : [r.id]).filter((id) => all.includes(id));
+    const rows = M.outline(plan).flatMap((r) => (r.kind === 'study' && all.includes(r.id) && M.questionsOf(plan, r.id).length
+      ? [r, { id: r.id, own: true, label: 'Its own events', text: '', sub: true }] : [r]));
+    if (all.includes(PROJECT)) rows.push({ id: PROJECT, label: 'Events of the whole project', text: '' });
+    const fill = () => {
+      d.innerHTML = `<div class="pm-title">The planning to show, in the month, the timeline and their exports. Kept on this computer, not in the file.</div>
+        ${rows.map((r, i) => {
+          const ids = r.own ? [r.id] : idsOf(r), k = ids.reduce((s, id) => s + (count[id] || 0), 0);
+          return `<div class="cs-row${r.sub ? ' sub' : ''}${r.kind === 'study' ? ' st' : ''}"><label title="${esc(r.label + (r.text ? ' — ' + r.text : ''))}"><input type="checkbox" data-i="${i}"${ids.length && ids.every((id) => !hid.has(id)) ? ' checked' : ''}${ids.length ? '' : ' disabled'}>
+            <span class="cs-t">${r.own || r.id === PROJECT ? esc(r.label) : `<b>${esc(r.label)}</b> ${esc(r.text)}`}</span></label><span class="hint">${k || ''}</span>
+            ${ids.length ? `<button type="button" class="linklike" data-only="${i}" title="Show this and hide the rest">Only</button>` : '<span class="cs-gap"></span>'}</div>`;
+        }).join('')}
+        <div class="kc-foot"><button type="button" data-all>Show all</button><span class="spacer"></span><button type="button" class="primary" data-close>Done</button></div>`;
+      d.querySelectorAll('input[data-i]').forEach((c) => {   // partly shown
+        const r = rows[+c.dataset.i], ids = r.own ? [r.id] : idsOf(r), on = ids.filter((id) => !hid.has(id)).length;
+        c.indeterminate = on > 0 && on < ids.length;
+      });
+    };
+    const apply = () => { setHidden(plan, hid); fill(); render(); };
+    const rowIds = (i) => (rows[i].own ? [rows[i].id] : idsOf(rows[i]));
+    fill();
+    d.addEventListener('change', (e) => {
+      if (!e.target.dataset.i) return;
+      const i = e.target.dataset.i;
+      for (const id of rowIds(+i)) { if (e.target.checked) hid.delete(id); else hid.add(id); }
+      apply();
+      const again = d.querySelector(`input[data-i="${i}"]`);
+      if (again) again.focus();
+    });
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && b.dataset.only) {
+        const keep = rowIds(+b.dataset.only);
+        hid.clear(); all.filter((id) => !keep.includes(id)).forEach((id) => hid.add(id));
+        apply();
+      } else if (b && b.hasAttribute('data-all')) { hid.clear(); apply(); }
+      else if ((b && b.hasAttribute('data-close')) || e.target === d) d.close();
+    });
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d);
+    d.showModal();
+    const r = anchor.getBoundingClientRect(), w = d.offsetWidth;
+    d.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+    d.style.top = r.bottom + 6 + 'px';
+  }
+
   function init(handlers) {
     h = handlers;
     for (const id of ['calBody', 'calTitle', 'calScale', 'calUndated', 'calMonth', 'calTimeline']) el[id] = document.getElementById(id);
@@ -120,6 +214,8 @@
     document.getElementById('calAdd').onclick = () => addEvent();
     const cb = document.getElementById('calColors');
     cb.onclick = () => openColors(cb);
+    el.show = document.getElementById('calShow');
+    el.show.onclick = () => openShow(el.show);
     applyColors();
     el.calBody.addEventListener('click', onClick);
     el.calBody.addEventListener('dblclick', onDblClick);
@@ -166,15 +262,53 @@
     const evs = plan.events.slice().sort((a, b) => ((M.span(a) || ['9'])[0] < (M.span(b) || ['9'])[0] ? -1 : 1));
     for (const e of evs) {
       out.push({ id: e.id, kind: 'ev', tag: M.EVENT_LABEL[e.kind], title: e.title.trim() || M.EVENT_LABEL[e.kind], span: M.span(e), milestone: e.milestone,
-        color: 'k-' + e.kind, done: e.done, requires: e.requires, ev: e });
+        color: 'k-' + e.kind, done: e.done, about: M.aboutOf(plan, e), requires: e.requires, ev: e });
     }
     const t = today();
     for (const it of out) it.late = !it.done && it.span && it.span[1] < t;
     return out;
   }
 
+  /* The items whose planning is shown. */
+  function shown(plan, idx) {
+    const hid = hiddenIn(plan);
+    return items(plan, idx).filter((x) => !hid.has(owner(x)));
+  }
+
+  /* The timeline's rows, also for the export: each study or paper with its own events, then its questions, each with its
+   * hypotheses and its events; the questions in no study; the whole project's events. Headings: {group, level, text, id}. */
+  function rowsOf(plan, list) {
+    const hid = hiddenIn(plan), rows = [], multi = plan.studies.length > 0 || plan.questions.length > 1;
+    const evs = (id) => list.filter((x) => x.kind === 'ev' && x.about === id);
+    const head = (o) => rows.push(Object.assign({ group: true, span: null }, o));
+    const name = (label, text) => label + (text.trim() ? ' · ' + text.trim() : '');
+    const addQ = (q, sub) => {
+      if (hid.has(q.id)) return;
+      head({ level: 'question', text: name(M.rqLabel(plan, q.id), q.text), id: q.id, about: q.id, sub, multi });
+      rows.push(...list.filter((x) => x.kind === 'hyp' && x.rq === q.id), ...evs(q.id));
+    };
+    for (const s of plan.studies) {
+      const qs = M.questionsOf(plan, s.id), own = hid.has(s.id) ? [] : evs(s.id);
+      if (!own.length && (qs.length ? qs.every((q) => hid.has(q.id)) : hid.has(s.id))) continue;
+      head({ level: 'study', text: name(M.studyLabel(plan, s.id), s.title), id: s.id, about: s.id, multi });
+      rows.push(...own);
+      qs.forEach((q) => addQ(q, true));
+    }
+    M.questionsOf(plan, null).forEach((q) => addQ(q, false));
+    if (!hid.has(PROJECT)) {
+      head({ level: 'project', text: multi ? 'Whole project · events' : 'Events', id: null, about: null, multi });
+      rows.push(...evs(null));
+    }
+    return rows;
+  }
+
   function render() {
-    const plan = h.getPlan(), idx = M.index(plan), list = items(plan, idx);
+    const plan = h.getPlan(), idx = M.index(plan), list = shown(plan, idx);
+    const only = shownText(plan);
+    el.show.hidden = plan.studies.length === 0 && plan.questions.length < 2 && !only;   // one question: nothing to choose
+    el.show.classList.toggle('on', !!only);
+    el.show.querySelector('.cs-n').textContent = only ? '· ' + only : '· all';
+    el.show.title = only ? `Shown: ${only}. The rest of the planning is hidden: click to choose` : 'Choose the studies, papers and research questions whose planning is shown';
     const tl = prefs.view !== 'month';
     el.calMonth.classList.toggle('on', !tl); el.calTimeline.classList.toggle('on', tl);
     el.calScale.hidden = !tl;
@@ -226,6 +360,8 @@
     el.calBody.className = 'cal-body month';
   }
 
+  const indent = (plan, r) => (r.kind === 'hyp' ? (r.depth - 1) * 12 : 0) + (r.rq && M.question(plan, r.rq).study || (r.about && M.question(plan, r.about) && M.question(plan, r.about).study) ? 10 : 0);
+
   /* ---------- timeline: one row per item, bars on a scale of days ---------- */
   function timeline(plan, idx, list) {
     const sc = SCALES[prefs.scale] || SCALES.week, px = sc.px, t = today(), sel = h.getSelection();
@@ -238,16 +374,9 @@
     const X = (d) => diff(a, d) * px;
     el.calTitle.textContent = `${fmt(a, { month: 'short', year: 'numeric' })} – ${fmt(b, { month: 'short', year: 'numeric' })}`;
 
-    // rows: each question's hypotheses, then the events
-    const rows = [];
-    plan.questions.forEach((q) => {
-      rows.push({ group: true, text: `${M.rqLabel(plan, q.id)}${q.text.trim() ? ' · ' + q.text.trim() : ''}`, id: q.id });
-      for (const x of list) if (x.kind === 'hyp' && x.rq === q.id) rows.push(x);
-    });
-    rows.push({ group: true, text: 'Events', id: null, events: true });
-    for (const x of list) if (x.kind === 'ev') rows.push(x);
+    const rows = rowsOf(plan, list);
     const avail = el.calBody.clientHeight - HEAD - (LABEL_W + W > el.calBody.clientWidth ? scrollbarH() : 0) - 1;
-    const RH = Math.max(ROW, Math.floor(avail / rows.length));
+    const RH = Math.max(ROW, Math.floor(avail / Math.max(1, rows.length)));
     const BH = Math.round(Math.min(BAR_MAX, 18 + (RH - ROW) * 0.4));     // bar height
     const MS = BH - 2, bt = (RH - BH) / 2, mt = (RH - MS) / 2;           // diamond size; tops of bars and diamonds
     const grow = (BH - 18) / (BAR_MAX - 18);                             // 0 → 1
@@ -279,11 +408,12 @@
     const bars = [], labels = [];
     for (const r of rows) {
       if (r.group) {
-        labels.push(`<div class="tl-lab grp" style="top:${r.y}px">${esc(r.text)}${r.events ? ' <button type="button" class="linklike" data-act="add-ev">+ add</button>' : ''}</div>`);
-        bars.push(`<div class="tl-row grp" style="top:${r.y}px"></div>`);
+        labels.push(`<div class="tl-lab grp g-${r.level}${r.sub ? ' sub' : ''}" style="top:${r.y}px" title="${esc(r.text)}"><span class="g-t">${esc(r.text)}</span>
+          <button type="button" class="linklike${r.level === 'project' ? '' : ' g-act'}" data-act="add-ev" data-about="${r.about || ''}" title="Add an event${r.multi && r.about ? ' for ' + esc(M.aboutLabel(plan, r.about)) : ''}">+ ${r.level === 'project' ? 'add' : 'event'}</button>${r.multi ? `<button type="button" class="linklike g-act" data-hide="${r.id || PROJECT}" title="Hide from the calendar; Show, at the top, brings it back">Hide</button>` : ''}</div>`);
+        bars.push(`<div class="tl-row grp g-${r.level}" style="top:${r.y}px"></div>`);
         continue;
       }
-      labels.push(`<button type="button" class="tl-lab ${r.kind}${r.span ? ' dated' : ''}${sel === r.id ? ' sel' : ''}" style="top:${r.y}px;padding-left:${10 + (r.kind === 'hyp' ? (r.depth - 1) * 12 : 0)}px" data-sel="${r.id}" title="${esc(barTitle(r))}">
+      labels.push(`<button type="button" class="tl-lab ${r.kind}${r.span ? ' dated' : ''}${sel === r.id ? ' sel' : ''}" style="top:${r.y}px;padding-left:${10 + indent(plan, r)}px" data-sel="${r.id}" title="${esc(barTitle(r))}">
         ${r.kind === 'hyp' ? `<span class="tl-tag" style="--c:var(--${r.color})">${esc(r.tag)}</span>` : `<span class="tl-kind" style="--c:var(--${r.color})">${esc(r.tag)}</span>`}<span class="tl-t">${esc(r.title)}</span></button>`);
       if (r.span) labels.push(`<button type="button" class="tl-clear" style="top:${r.y}px" data-clear="${r.id}" title="Remove from the calendar: the dates go, the ${r.kind === 'hyp' ? 'hypothesis stays in the tree' : 'event stays, undated'}" aria-label="Remove ${esc(r.tag)} from the calendar">✕</button>`);
       bars.push(`<div class="tl-row${r.span ? '' : ' empty'}" style="top:${r.y}px" data-row="${r.id}"${r.span ? '' : ' title="Click on a day to schedule it"'}></div>`);
@@ -360,11 +490,17 @@
     if (h.getSelection() === id) h.select(id); // the panel shows the new dates
   }
 
-  function addEvent(day) {
+  function addEvent(day, about) {
     const plan = h.getPlan();
+    if (about === undefined) {   // with one study or question on show, the event is for it
+      const out = M.outline(plan), hid = hiddenIn(plan), on = owners(plan).filter((id) => !hid.has(id));
+      const st = out.find((r) => r.kind === 'study' && on.length && on.every((id) => id === r.id || M.questionsOf(plan, r.id).some((q) => q.id === id)));
+      about = hid.size === 0 ? null : on.length === 1 && on[0] !== PROJECT ? on[0] : st ? st.id : null;
+    }
+    reveal(about);
     const t = today();
     const d = day || (prefs.view === 'month' && state.month.slice(0, 7) !== t.slice(0, 7) ? state.month : t);
-    const e = M.addEvent(plan, { start: d, end: d });
+    const e = M.addEvent(plan, { start: d, end: d, about: about || null });
     h.select(e.id);
     h.change();
     setTimeout(() => { const f = document.getElementById('f-ev-title'); if (f) f.focus(); }, 30);
@@ -373,7 +509,17 @@
   function onClick(e) {
     if (state.dragged) { state.dragged = false; return; }
     const add = e.target.closest('[data-act="add-ev"]');
-    if (add) { addEvent(); return; }
+    if (add) { addEvent(null, add.dataset.about || null); return; }
+    const hide = e.target.closest('[data-hide]');
+    if (hide) {
+      const plan = h.getPlan(), set = hiddenIn(plan), id = hide.dataset.hide;
+      set.add(id);
+      M.questionsOf(plan, id).forEach((q) => { if (M.study(plan, id)) set.add(q.id); });
+      setHidden(plan, set);
+      render();
+      h.toast(`${id === PROJECT ? 'The project’s events are' : M.aboutLabel(plan, id) + ' is'} hidden from the calendar. Show, at the top, brings it back.`);
+      return;
+    }
     const clear = e.target.closest('[data-clear]');
     if (clear) { h.unschedule(clear.dataset.clear); return; }
     const s = e.target.closest('[data-sel]');
@@ -431,5 +577,5 @@
 
   /* What the export draws: the view on screen, its scale and its month. */
   const view = () => ({ view: prefs.view === 'month' ? 'month' : 'timeline', scale: SCALES[prefs.scale] ? prefs.scale : 'week', month: state.month });
-  RT.calendar = { init, render, items, today, view, SCALES, kindColor, onColor, days: { toDay, fromDay, addDays, diff, fmt, firstOfMonth, nextMonth } };
+  RT.calendar = { init, render, items, shown, rowsOf, shownText, reveal, indent, today, view, SCALES, kindColor, onColor, days: { toDay, fromDay, addDays, diff, fmt, firstOfMonth, nextMonth } };
 })(window.RT);

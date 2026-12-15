@@ -1,6 +1,6 @@
 /* Research Tree — a second example: aerosol–cloud–radiation interactions in
- * marine stratocumulus, a PhD plan with satellite analyses, ship tracks and
- * large-eddy simulations (also in examples/aerosol-clouds.research.json).
+ * marine stratocumulus, a PhD project with satellite analyses, ship tracks and
+ * large-eddy simulations, in a paper and a modelling study (also in examples/aerosol-clouds.research.json).
  * The numbers are made up for the example. */
 (function (RT) {
   'use strict';
@@ -123,6 +123,7 @@
           text: 'Ship tracks only show up in clouds that are thin and clean enough. Compare their LWP and Nd distributions with the regional ones before you generalise.' }],
       }),
       node('aci-fraction', 6, null, null, {
+        rq: 'q-cover',
         hypothesis: 'More aerosol increases cloud cover by suppressing drizzle, which keeps closed-cell stratocumulus from breaking up into open cells.',
         confidence: 45,
         test: {
@@ -133,7 +134,7 @@
         },
         requires: [{ id: 'aci-twomey', need: 'supported' }],
       }),
-      // the second research question: what a model says, with the observations as the target
+      // the modelling study: what a model says, with the observations as the target
       node('aci-les', 7, null, null, {
         rq: 'q-les',
         hypothesis: 'A large-eddy simulation of a stratocumulus case reproduces the observed LWP susceptibility within its uncertainty.',
@@ -170,24 +171,30 @@
     ];
 
     const plan = {
-      format: 'research-tree', version: 5,
+      format: 'research-tree', version: 6,
       title: 'Aerosol effects on marine stratocumulus',
+      // the level above the questions (optional): a paper with two of them, and a modelling study
+      studies: [
+        { id: 'st-obs', kind: 'paper', title: 'What satellites and ship tracks say about the cloud response' },
+        { id: 'st-les', kind: 'study', title: 'Simulating the response, and its radiative forcing' },
+      ],
       questions: [
-        { id: 'q-aci', text: 'How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?' },
-        { id: 'q-les', text: 'Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?' },
+        { id: 'q-aci', study: 'st-obs', text: 'How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water has adjusted?' },
+        { id: 'q-cover', study: 'st-obs', text: 'Does more aerosol also make the cloud deck last longer, and so cover more ocean?' },
+        { id: 'q-les', study: 'st-les', text: 'Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?' },
       ],
       context: 'PhD project, year 1. Aerosols seed cloud droplets: more aerosol gives more, smaller droplets and brighter clouds (the Twomey effect). How the clouds’ liquid water path and cover then adjust is the largest uncertainty in the aerosol radiative forcing of climate. Region: SE Pacific stratocumulus deck. Data: MODIS, CERES and CloudSat retrievals, ship tracks, large-eddy simulations. The numbers in this example plan are made up.',
       createdAt: '2026-08-20T09:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z',
       seq: nodes.length, nodes: {},
       events: [
-        { id: 'aci-e1', kind: 'task', title: 'Download MODIS L2 and CERES SSF, SE Pacific 2003–2022', start: '2026-08-24', end: '2026-09-04', done: true },
+        { id: 'aci-e1', about: 'st-obs', kind: 'task', title: 'Download MODIS L2 and CERES SSF, SE Pacific 2003–2022', start: '2026-08-24', end: '2026-09-04', done: true },
         { id: 'aci-e2', kind: 'meeting', title: 'Thesis committee, first meeting', start: '2026-10-14', end: '2026-10-14', done: true, milestone: true,
           notes: 'Committee asked for a natural experiment (ship tracks) before the LWP result goes into a paper.' },
-        { id: 'aci-e3', kind: 'deadline', title: 'HPC allocation proposal (LES runs)', start: '2026-11-20', end: '2026-11-20', done: true },
-        { id: 'aci-e4', kind: 'writing', title: 'Paper 1: Nd and LWP susceptibilities from satellites and ship tracks', start: '2027-01-04', end: '2027-03-12',
+        { id: 'aci-e3', about: 'q-les', kind: 'deadline', title: 'HPC allocation proposal (LES runs)', start: '2026-11-20', end: '2026-11-20', done: true },
+        { id: 'aci-e4', about: 'st-obs', kind: 'writing', title: 'Draft: Nd and LWP susceptibilities from satellites and ship tracks', start: '2027-01-04', end: '2027-03-12',
           requires: [{ id: 'aci-lwp', need: 'done' }, { id: 'aci-albedo', need: 'done' }, { id: 'aci-tracks', need: 'done' }] },
-        { id: 'aci-e5', kind: 'deadline', title: 'Paper 1 submitted', start: '2027-03-31', end: '2027-03-31', milestone: true, requires: [{ id: 'aci-e4', need: 'done' }] },
-        { id: 'aci-e6', kind: 'presentation', title: 'Conference talk: ship-track LWP response', start: '2027-04-26', end: '2027-04-26', milestone: true, requires: [{ id: 'aci-tracks', need: 'done' }] },
+        { id: 'aci-e5', about: 'st-obs', kind: 'deadline', title: 'Paper submitted', start: '2027-03-31', end: '2027-03-31', milestone: true, requires: [{ id: 'aci-e4', need: 'done' }] },
+        { id: 'aci-e6', about: 'q-aci', kind: 'presentation', title: 'Conference talk: ship-track LWP response', start: '2027-04-26', end: '2027-04-26', milestone: true, requires: [{ id: 'aci-tracks', need: 'done' }] },
         { id: 'aci-e7', kind: 'writing', title: 'Thesis chapter 3: cloud adjustments', start: '2027-05-03', end: '2027-06-25', requires: [{ id: 'aci-e5', need: 'done' }] },
       ],
       assets: { 'img-aci-nd': plot(ndChart()), 'img-aci-lwp': plot(lwpChart()), 'img-aci-albedo': plot(albedoChart()) },
@@ -207,13 +214,13 @@
     before['aci-twomey'].test = Object.assign({}, before['aci-twomey'].test, { lockedAt: '2026-09-01T09:30:00.000Z' });
     before['aci-lwp'].confidence = 65;
     before['aci-lwp'].test = Object.assign({}, before['aci-lwp'].test, { prediction: 'Negative overall.', supportedIf: 'slope < −0.1', refutedIf: 'slope ≥ 0' });
-    plan.snapshots = [{ id: 'aci-s1', name: 'Thesis proposal', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, questions: plan.questions, context: plan.context, nodes: before } }];
+    plan.snapshots = [{ id: 'aci-s1', name: 'Thesis proposal', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, studies: plan.studies, questions: plan.questions, context: plan.context, nodes: before } }];
     return RT.model.normalize(plan);
   }
 
   RT.examples.push({
     id: 'aerosol-clouds', make: aci,
     title: 'Aerosol effects on marine stratocumulus',
-    blurb: 'A PhD plan on aerosol–cloud–radiation interactions: satellite retrievals, ship tracks and large-eddy simulations, with a paper and a talk to plan.',
+    blurb: 'A PhD project on aerosol–cloud–radiation interactions: satellite retrievals, ship tracks and large-eddy simulations, in a paper and a modelling study, with a talk to plan.',
   });
 })(window.RT);

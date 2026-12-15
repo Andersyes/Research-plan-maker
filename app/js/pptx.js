@@ -174,9 +174,10 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     const out = [];
 
     // title and question(s)
-    const sub = plan.questions.length > 1 ? plan.questions.map((q, i) => `RQ${i + 1}: ${q.text.trim() || '…'}`).join('   ·   ') : plan.questions[0].text.trim();
+    const sub = plan.studies.length ? plan.studies.map((x) => `${M.studyLabel(plan, x.id)}: ${x.title.trim() || '…'}`).join('   ·   ')
+      : plan.questions.length > 1 ? plan.questions.map((q, i) => `RQ${i + 1}: ${q.text.trim() || '…'}`).join('   ·   ') : plan.questions[0].text.trim();
     out.push(shape(nid++, 'Title', left, 0.32 * IN, right - left, 0.45 * IN, { textBox: true, wrap: true, fit: 'normAutofit',
-      paras: para(run(plan.title.trim() || 'Untitled research plan', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
+      paras: para(run(plan.title.trim() || 'Untitled project', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
     if (sub) {
       out.push(shape(nid++, 'Research question', left, 0.72 * IN, right - left, 0.3 * IN, { textBox: true, fit: 'normAutofit',
         paras: para(run(sub, { size: 13, italic: true, color: PAL.ink2, font }), { size: 13 }) }));
@@ -263,6 +264,16 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
         }));
         return;
       }
+      if (it.kind === 'study') {   // a study or paper: filled, the level above the questions
+        const lab = M.studyLabel(plan, it.study.id), HY = X.hyp();
+        const head = run(lab, { size: pt(12), bold: true, color: '#ffffff', font: mono }) + run('   ' + X.studyBadge(plan, it.study), { size: pt(9.5), bold: true, color: '#ffffff', spc: 40 });
+        out.push(shape(ids.get(it), lab, X0(it.x), Y0(it.y), px(W), px(it.h), {
+          geom: 'roundRect', adj: E((10 / Math.min(W, it.h)) * 100000), fill: PAL.ink, line: PAL.ink, lineW: Math.max(9525, 1.6 * s),
+          inset: [px(4 + PADX), px(6), px(PADX - 2), px(4)],
+          paras: para(head, { size: pt(12) }) + para(run(it.c.hyp.join(' '), { size: pt(HY.size), bold: true, color: '#ffffff', font }), { before: pt(8), line: 96000, size: pt(HY.size) }),
+        }));
+        return;
+      }
       const n = it.node, v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
       const a = n && M.pathState(plan, n, memo) === 'off' ? 0.5 : 1;
@@ -296,7 +307,7 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
   }
 
   function pptx(plan) {
-    return zip(pkg(slide(plan), plan.title.trim() || 'Research plan', M.fontOf(plan).office));
+    return zip(pkg(slide(plan), plan.title.trim() || 'Research project', M.fontOf(plan).office));
   }
 
   // the pieces, for the calendar's slide (calexport.js)

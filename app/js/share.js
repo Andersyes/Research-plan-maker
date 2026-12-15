@@ -27,6 +27,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.62 var(
 .rq { font-size: 20px; font-style: italic; margin: 0 0 12px; }
 ol.rqs { list-style: none; padding: 0; margin: 0 0 12px; } ol.rqs li { display: grid; grid-template-columns: 52px 1fr; align-items: baseline; margin: 6px 0; } ol.rqs .rq { margin: 0; font-size: 19px; }
 h3.rq-h { font-size: 21px; margin-top: 34px; } h3.rq-h .lbl { min-width: 0; margin-right: 8px; }
+h3.study-h { font-size: 23px; margin-top: 30px; border-left: 4px solid var(--ink); padding-left: 12px; } h3.study-h .lbl { min-width: 0; margin-right: 10px; color: var(--ink); }
 .meta { font: 13px var(--font); color: var(--ink-3); }
 ol.concl { padding-left: 0; list-style: none; }
 ol.concl li { margin: 10px 0; display: grid; grid-template-columns: 64px 1fr; align-items: baseline; }
@@ -51,7 +52,7 @@ a { color: var(--accent); }
 `;
 
   function page(plan) {
-    const title = plan.title.trim() || 'Untitled research plan';
+    const title = plan.title.trim() || 'Untitled project';
     const when = RT.util.date(new Date().toISOString());
     return `<!doctype html>
 <html lang="en">
@@ -63,7 +64,7 @@ a { color: var(--accent); }
 <style>${CSS}</style>
 </head>
 <body>
-<p class="note">Research plan shared on ${esc(when)}. To edit it or add comments, open this file in Research Tree.</p>
+<p class="note">Research project shared on ${esc(when)}. To edit it or add comments, open this file in Research Tree.</p>
 <figure class="tree"><div class="tree-scroll">${RT.exporter.svg(plan)}</div><figcaption>The research tree. Green: supported, red: refuted, amber: inconclusive, blue: running, grey: planned.</figcaption></figure>
 <main class="story">
 ${RT.story.html(plan, { static: true })}

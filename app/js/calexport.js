@@ -50,22 +50,18 @@
     a = D.addDays(a, -sc.pad); b = D.addDays(b, sc.pad * 2);
     if (info.scale === 'month') { a = D.firstOfMonth(a); b = D.addDays(D.nextMonth(b), -1); }
     else a = D.addDays(a, -((D.fromDay(a).getUTCDay() + 6) % 7));
-    // rows: each question's dated hypotheses, then the dated events
-    const nRows = plan.questions.filter((q) => dated.some((x) => x.kind === 'hyp' && x.rq === q.id)).length
-      + dated.length + (dated.some((x) => x.kind === 'ev') ? 1 : 0);
-    // on a slide: a narrower scale so that the whole timeline fills it
-    if (aspect) px = Math.min(px, Math.max(300, (HEAD + nRows * ROW) * aspect - LABEL_W) / (D.diff(a, b) + 1));
+    // rows: as on screen, only the dated items and the headings that have some
+    const all = RT.calendar.rowsOf(plan, dated);
+    const rows = all.filter((r, i) => {
+      if (!r.group) return true;
+      const next = all.slice(i + 1), end = next.findIndex((x) => x.group && (r.level !== 'study' || !x.sub));   // a study spans its questions
+      return (end < 0 ? next : next.slice(0, end)).some((x) => !x.group);
+    });
+    const nRows = rows.length;
+    // on a slide: a narrower scale so that the whole timeline fills it (with few rows, its width)
+    if (aspect) px = Math.min(px, Math.max(900, (HEAD + nRows * ROW) * aspect - LABEL_W) / (D.diff(a, b) + 1));
     const W = Math.round((D.diff(a, b) + 1) * px), X = (d) => LABEL_W + D.diff(a, d) * px;
 
-    const rows = [];
-    plan.questions.forEach((q) => {
-      const hs = dated.filter((x) => x.kind === 'hyp' && x.rq === q.id);
-      if (!hs.length) return;
-      rows.push({ group: true, text: `${M.rqLabel(plan, q.id)}${q.text.trim() ? ' · ' + q.text.trim() : ''}` });
-      rows.push(...hs);
-    });
-    const evs = dated.filter((x) => x.kind === 'ev');
-    if (evs.length) { rows.push({ group: true, text: 'Events' }); rows.push(...evs); }
     rows.forEach((r, i) => { r.y = HEAD + i * ROW; });
     const H = HEAD + rows.length * ROW, FW = LABEL_W + W;
     const s = [];
@@ -93,12 +89,13 @@
     // rows: groups shaded, a line under each item
     for (const r of rows) {
       if (r.group) {
-        s.push({ t: 'rect', x: 0, y: r.y, w: FW, h: ROW, fill: PAL.surface2 });
-        s.push({ t: 'text', x: 10, y: r.y, w: LABEL_W + Math.min(W, 600) - 20, h: ROW, text: r.text, fit: true, size: 11.5, bold: true, color: PAL.ink2 });
+        const st = r.level === 'study', x = r.sub ? 20 : 10;
+        s.push({ t: 'rect', x: 0, y: r.y, w: FW, h: ROW, fill: st ? PAL.line : PAL.surface2 });
+        s.push({ t: 'text', x, y: r.y, w: LABEL_W + Math.min(W, 600) - 10 - x, h: ROW, text: r.text, fit: true, size: st ? 12.5 : 11.5, bold: true, color: st ? PAL.ink : PAL.ink2 });
         continue;
       }
       s.push({ t: 'path', pts: [[0, r.y + ROW], [FW, r.y + ROW]], color: LINE2, sw: 0.8 });
-      const c = colorOf(r), ind = 10 + (r.kind === 'hyp' ? (r.depth - 1) * 12 : 0);
+      const c = colorOf(r), ind = 10 + RT.calendar.indent(plan, r);
       const tag = r.kind === 'hyp' ? r.tag : r.tag.toUpperCase();
       const tf = r.kind === 'hyp' ? `700 11.5px ${MONO}` : `700 10px ${FONT}`;
       const tw = RT.exporter.width(tag, tf) + 6;
@@ -213,8 +210,9 @@
     PAL = RT.exporter.PAL;
     FONT = M.fontOf(plan).css;
     const info = RT.calendar.view(), D = RT.calendar.days;
-    const list = RT.calendar.items(plan, M.index(plan));
+    const list = RT.calendar.shown(plan, M.index(plan)), only = RT.calendar.shownText(plan);   // what the calendar shows
     const body = info.view === 'month' ? month(plan, list, info, D) : timeline(plan, list, info, D, aspect);
+    if (only) body.sub += ` · showing ${only}`;
     const kinds = [...new Set(list.filter((x) => x.kind === 'ev' && x.span).map((x) => x.ev.kind))];
     return Object.assign(body, { info, kinds });
   }
@@ -228,7 +226,7 @@
     const W = Math.max(d.w + 2 * MARGIN, 900), H = TITLE_H + d.h + LEGEND_H;
     const o = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>`,
       `<rect width="${W}" height="${H}" fill="${PAL.bg}"/>`,
-      `<text x="${MARGIN}" y="38" font-size="20" font-weight="700" fill="${PAL.ink}">${esc(fit(plan.title || 'Untitled research plan', `700 20px ${FONT}`, W - 2 * MARGIN))}</text>`,
+      `<text x="${MARGIN}" y="38" font-size="20" font-weight="700" fill="${PAL.ink}">${esc(fit(plan.title || 'Untitled project', `700 20px ${FONT}`, W - 2 * MARGIN))}</text>`,
       `<text x="${MARGIN}" y="60" font-size="14" font-style="italic" fill="${PAL.ink2}">${esc(d.sub)}</text>`,
       `<g transform="translate(${MARGIN},${TITLE_H})">`];
     for (const s of d.shapes) {
@@ -287,7 +285,7 @@
     let nid = 2;
     const out = [];
     out.push(shape(nid++, 'Title', left, 0.32 * IN, right - left, 0.45 * IN, { textBox: true, wrap: true, fit: 'normAutofit',
-      paras: para(run(plan.title.trim() || 'Untitled research plan', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
+      paras: para(run(plan.title.trim() || 'Untitled project', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
     out.push(shape(nid++, 'View', left, 0.72 * IN, right - left, 0.3 * IN, { textBox: true, fit: 'normAutofit',
       paras: para(run(d.sub, { size: 13, italic: true, color: PAL.ink2, font }), { size: 13 }) }));
     for (const s of d.shapes) {
@@ -314,7 +312,7 @@
     out.push(shape(nid++, 'Credit', left, L.SH - 0.42 * IN, right - left, 0.28 * IN, { textBox: true, wrap: false,
       paras: para(run(RT.util.date(new Date().toISOString()) + ' · Research Tree', { size: 9, color: PAL.ink3, font }), { align: 'r' }) }));
     const xml = L.XML + `<p:sld ${L.NS}><p:cSld><p:spTree>${L.EMPTY_TREE}\n${out.join('\n')}\n</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
-    return L.zip(L.pkg(xml, (plan.title.trim() || 'Research plan') + ' — calendar', font));
+    return L.zip(L.pkg(xml, (plan.title.trim() || 'Research project') + ' — calendar', font));
   }
 
   RT.calexport = { svg: (plan) => svg(plan).svg, png, pptx: slide, view: () => RT.calendar.view() };

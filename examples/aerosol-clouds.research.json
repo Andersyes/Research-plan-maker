@@ -1,15 +1,34 @@
 {
   "format": "research-tree",
-  "version": 5,
+  "version": 6,
   "title": "Aerosol effects on marine stratocumulus",
+  "studies": [
+    {
+      "id": "st-obs",
+      "kind": "paper",
+      "title": "What satellites and ship tracks say about the cloud response"
+    },
+    {
+      "id": "st-les",
+      "kind": "study",
+      "title": "Simulating the response, and its radiative forcing"
+    }
+  ],
   "questions": [
     {
       "id": "q-aci",
-      "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?"
+      "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water has adjusted?",
+      "study": "st-obs"
+    },
+    {
+      "id": "q-cover",
+      "text": "Does more aerosol also make the cloud deck last longer, and so cover more ocean?",
+      "study": "st-obs"
     },
     {
       "id": "q-les",
-      "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?"
+      "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?",
+      "study": "st-les"
     }
   ],
   "context": "PhD project, year 1. Aerosols seed cloud droplets: more aerosol gives more, smaller droplets and brighter clouds (the Twomey effect). How the clouds’ liquid water path and cover then adjust is the largest uncertainty in the aerosol radiative forcing of climate. Region: SE Pacific stratocumulus deck. Data: MODIS, CERES and CloudSat retrievals, ship tracks, large-eddy simulations. The numbers in this example plan are made up.",
@@ -26,14 +45,33 @@
       "at": "2026-09-02T17:00:00.000Z",
       "data": {
         "title": "Aerosol effects on marine stratocumulus",
+        "studies": [
+          {
+            "id": "st-obs",
+            "kind": "paper",
+            "title": "What satellites and ship tracks say about the cloud response"
+          },
+          {
+            "id": "st-les",
+            "kind": "study",
+            "title": "Simulating the response, and its radiative forcing"
+          }
+        ],
         "questions": [
           {
             "id": "q-aci",
-            "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water and cover have adjusted?"
+            "text": "How much does more aerosol brighten marine stratocumulus once the clouds’ liquid water has adjusted?",
+            "study": "st-obs"
+          },
+          {
+            "id": "q-cover",
+            "text": "Does more aerosol also make the cloud deck last longer, and so cover more ocean?",
+            "study": "st-obs"
           },
           {
             "id": "q-les",
-            "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?"
+            "text": "Can a large-eddy simulation reproduce the observed cloud response well enough to estimate the radiative forcing?",
+            "study": "st-les"
           }
         ],
         "context": "PhD project, year 1. Aerosols seed cloud droplets: more aerosol gives more, smaller droplets and brighter clouds (the Twomey effect). How the clouds’ liquid water path and cover then adjust is the largest uncertainty in the aerosol radiative forcing of climate. Region: SE Pacific stratocumulus deck. Data: MODIS, CERES and CloudSat retrievals, ship tracks, large-eddy simulations. The numbers in this example plan are made up.",
@@ -135,7 +173,7 @@
             "id": "aci-fraction",
             "parentId": null,
             "branch": null,
-            "rq": "q-aci",
+            "rq": "q-cover",
             "seq": 6,
             "links": [],
             "requires": [
@@ -220,6 +258,7 @@
       "end": "2026-09-04",
       "done": true,
       "milestone": false,
+      "about": "st-obs",
       "notes": "",
       "requires": []
     },
@@ -231,6 +270,7 @@
       "end": "2026-10-14",
       "done": true,
       "milestone": true,
+      "about": null,
       "notes": "Committee asked for a natural experiment (ship tracks) before the LWP result goes into a paper.",
       "requires": []
     },
@@ -242,17 +282,19 @@
       "end": "2026-11-20",
       "done": true,
       "milestone": false,
+      "about": "q-les",
       "notes": "",
       "requires": []
     },
     {
       "id": "aci-e4",
       "kind": "writing",
-      "title": "Paper 1: Nd and LWP susceptibilities from satellites and ship tracks",
+      "title": "Draft: Nd and LWP susceptibilities from satellites and ship tracks",
       "start": "2027-01-04",
       "end": "2027-03-12",
       "done": false,
       "milestone": false,
+      "about": "st-obs",
       "notes": "",
       "requires": [
         {
@@ -272,11 +314,12 @@
     {
       "id": "aci-e5",
       "kind": "deadline",
-      "title": "Paper 1 submitted",
+      "title": "Paper submitted",
       "start": "2027-03-31",
       "end": "2027-03-31",
       "done": false,
       "milestone": true,
+      "about": "st-obs",
       "notes": "",
       "requires": [
         {
@@ -293,6 +336,7 @@
       "end": "2027-04-26",
       "done": false,
       "milestone": true,
+      "about": "q-aci",
       "notes": "",
       "requires": [
         {
@@ -309,6 +353,7 @@
       "end": "2027-06-25",
       "done": false,
       "milestone": false,
+      "about": null,
       "notes": "",
       "requires": [
         {
@@ -537,7 +582,7 @@
       "id": "aci-fraction",
       "parentId": null,
       "branch": null,
-      "rq": "q-aci",
+      "rq": "q-cover",
       "seq": 6,
       "links": [],
       "requires": [

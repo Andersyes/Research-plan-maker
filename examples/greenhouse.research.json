@@ -1,15 +1,18 @@
 {
   "format": "research-tree",
-  "version": 5,
+  "version": 6,
   "title": "Slow tomatoes in greenhouse B",
+  "studies": [],
   "questions": [
     {
       "id": "q1",
-      "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?"
+      "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
+      "study": null
     },
     {
       "id": "q-spring",
-      "text": "Can greenhouse B take the early lettuce crop next spring?"
+      "text": "Can greenhouse B take the early lettuce crop next spring?",
+      "study": null
     }
   ],
   "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
@@ -26,10 +29,12 @@
       "at": "2026-09-02T17:00:00.000Z",
       "data": {
         "title": "Slow tomatoes in greenhouse B",
+        "studies": [],
         "questions": [
           {
             "id": "q1",
-            "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?"
+            "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
+            "study": null
           }
         ],
         "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
@@ -171,6 +176,7 @@
       "end": "2026-08-31",
       "done": true,
       "milestone": false,
+      "about": null,
       "notes": "",
       "requires": []
     },
@@ -182,6 +188,7 @@
       "end": "2026-08-28",
       "done": true,
       "milestone": false,
+      "about": null,
       "notes": "",
       "requires": []
     },
@@ -193,6 +200,7 @@
       "end": "2026-10-09",
       "done": false,
       "milestone": false,
+      "about": null,
       "notes": "",
       "requires": [
         {
@@ -209,6 +217,7 @@
       "end": "2026-12-18",
       "done": false,
       "milestone": false,
+      "about": null,
       "notes": "What we know so far: the light is fine, B is short of nitrogen; why is still open.",
       "requires": [
         {
@@ -229,6 +238,7 @@
       "end": "2027-01-15",
       "done": false,
       "milestone": true,
+      "about": null,
       "notes": "",
       "requires": [
         {
@@ -245,6 +255,7 @@
       "end": "2027-03-01",
       "done": false,
       "milestone": true,
+      "about": null,
       "notes": "",
       "requires": []
     }

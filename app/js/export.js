@@ -60,6 +60,10 @@
       const hyp = wrap(it.q.text || 'Research question not written yet', F.hyp, inner, 5);
       return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP.lh + 10 };
     }
+    if (it.kind === 'study') {
+      const hyp = wrap(it.study.title.trim() || `Untitled ${it.study.kind}`, F.hyp, inner, 5);
+      return { hyp, rows: [], h: HEAD + 8 + hyp.length * HYP.lh + 10 };
+    }
     if (it.kind === 'recap') {   // each result's conclusion, in full
       const r = M.recap(plan, it.q.id, idx), w = RT.tree.RECAP_W - 4 - PAD_X * 2;
       const rows = r.found.map((n) => {
@@ -107,6 +111,11 @@
     return { hyp, rows, h };
   }
 
+  function studyBadge(plan, s) {
+    const k = M.questionsOf(plan, s.id).length;
+    return `${k} QUESTION${k === 1 ? '' : 'S'}`;
+  }
+
   function edgeStyle(cls) {
     const b = M.OUTCOMES.find((k) => cls.includes('e-' + k));
     let color = b ? PAL[b] : PAL.ink3, dash = '', op = 1, sw = 2;
@@ -144,9 +153,9 @@
     o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>`);
     o.push(`<rect width="${W}" height="${H}" fill="${PAL.bg}"/>`);
     // title and question
-    const title = wrap(plan.title || 'Untitled research plan', `700 20px ${FONT}`, W - 80, 1)[0];
+    const title = wrap(plan.title || 'Untitled project', `700 20px ${FONT}`, W - 80, 1)[0];
     o.push(`<text x="40" y="38" font-size="20" font-weight="700" fill="${PAL.ink}">${esc(title)}</text>`);
-    const subtitle = plan.questions.length > 1 ? `${plan.questions.length} research questions` : plan.questions[0].text.trim();
+    const subtitle = plan.studies.length ? `${M.studiesCount(plan)} · ${plan.questions.length} research question${plan.questions.length > 1 ? 's' : ''}` : plan.questions.length > 1 ? `${plan.questions.length} research questions` : plan.questions[0].text.trim();
     if (subtitle) {
       const q = wrap(subtitle, `italic 14px ${FONT}`, W - 80, 1)[0];
       o.push(`<text x="40" y="60" font-size="14" font-style="italic" fill="${PAL.ink2}">${esc(q)}</text>`);
@@ -182,22 +191,23 @@
       if (it.kind === 'concl') { o.push(conclBox(it, i, plan, idx, memo)); return; }
       if (it.kind === 'final') { o.push(finalBox(it, i, plan, idx, memo)); return; }
       if (it.kind === 'recap') { o.push(recapBox(it, i, plan, idx)); return; }
-      const n = it.node, W2 = RT.tree.CARD_W, h = it.h;
+      const n = it.node, W2 = RT.tree.CARD_W, h = it.h, study = it.kind === 'study';
       const v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
       const off = n && M.pathState(plan, n, memo) === 'off';
       o.push(`<g transform="translate(${it.x},${it.y})"${off ? ' opacity="0.5"' : ''}>`);
       o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="10"/></clipPath>`);
-      o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/><rect width="4" height="${h}" fill="${st}"/></g>`);
-      o.push(`<rect x="0.5" y="0.5" width="${W2 - 1}" height="${h - 1}" rx="10" fill="none" stroke="${PAL.line}"/>`);
-      const id = n ? idx.tag(n.id) : M.rqLabel(plan, it.q.id);
+      o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${study ? st : stBg}"/><rect width="4" height="${h}" fill="${st}"/></g>`);
+      o.push(`<rect x="0.5" y="0.5" width="${W2 - 1}" height="${h - 1}" rx="10" fill="none" stroke="${study ? st : PAL.line}"/>`);
+      const id = n ? idx.tag(n.id) : study ? M.studyLabel(plan, it.study.id) : M.rqLabel(plan, it.q.id);
+      const headInk = study ? '#ffffff' : st;
       let hx = 14;
-      o.push(`<text x="${hx}" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${id}</text>`);
+      o.push(`<text x="${hx}" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${headInk}">${id}</text>`);
       hx += width(id, F.hid) + 6;
       if (n && n.test.lockedAt && !RT.mode.simple) { o.push(`<text x="${hx}" y="17" font-size="10">🔒</text>`); hx += 16; }
       if (n && n.confidence != null && !RT.mode.simple) o.push(`<text x="${hx}" y="17" font-size="10.5" font-weight="600" fill="${PAL.ink2}">${n.confidence}%</text>`);
-      const badge = n ? M.badge(n).toUpperCase() : 'RESEARCH QUESTION';
-      if (badge) o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${st}">${esc(badge)}</text>`);
+      const badge = n ? M.badge(n).toUpperCase() : study ? studyBadge(plan, it.study) : 'RESEARCH QUESTION';
+      if (badge) o.push(`<text x="${W2 - 10}" y="17" font-size="10" font-weight="700" letter-spacing="0.5" text-anchor="end" fill="${headInk}">${esc(badge)}</text>`);
       let y = HEAD + (n && simple() ? 10 : 8);
       for (const line of it.c.hyp) {
         y += HYP.lh;
@@ -337,5 +347,5 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  RT.exporter = { svg: (plan) => build(plan).svg, png, toPng, wrap, width, layout, edgeStyle, PAL, HEAD, LINE_LH, PAD_X, hyp: () => HYP, dotR: DOT_R, simple };
+  RT.exporter = { svg: (plan) => build(plan).svg, png, toPng, wrap, width, layout, studyBadge, edgeStyle, PAL, HEAD, LINE_LH, PAD_X, hyp: () => HYP, dotR: DOT_R, simple };
 })(window.RT);

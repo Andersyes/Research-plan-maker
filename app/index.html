@@ -19,22 +19,22 @@
     </div>
     <nav class="actions">
       <div class="group">
-        <button type="button" id="btnNew" title="New plan">New</button>
-        <button type="button" id="btnOpen" title="Open a plan (⌘O)">Open…</button>
+        <button type="button" id="btnNew" title="New project: one file for each PhD, postdoc, contract…">New</button>
+        <button type="button" id="btnOpen" title="Open a project (⌘O)">Open…</button>
         <button type="button" id="btnSave" class="primary" title="Save (⌘S)">Save</button>
         <button type="button" id="btnSaveAs" title="Save as (⇧⌘S)">Save as…</button>
         <label id="autosaveWrap" class="toggle" title="Save to the file two seconds after each change" hidden><input type="checkbox" id="autosave" checked> Autosave</label>
       </div>
       <div class="group">
-        <button type="button" id="btnShare" title="Make one web page of the plan that anyone can open in a browser; Research Tree opens it back">Share page</button>
-        <button type="button" id="btnExample" title="Open an example plan">Example</button>
+        <button type="button" id="btnShare" title="Make one web page of the project that anyone can open in a browser; Research Tree opens it back">Share page</button>
+        <button type="button" id="btnExample" title="Open an example project">Example</button>
       </div>
       <div class="group">
         <button type="button" id="btnUndo" class="icon" title="Undo (⌘Z)" aria-label="Undo">↶</button>
         <button type="button" id="btnRedo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
       </div>
       <div class="group seg mode-seg" role="radiogroup" aria-label="Simple or full view">
-        <button type="button" id="modeSimple" role="radio" title="Simple: only the research questions and the hypotheses, with their status and outcome, to frame what matters most. Nothing is deleted: the rest comes back in Full">Simple</button>
+        <button type="button" id="modeSimple" role="radio" title="Simple: only the studies, research questions and hypotheses, with their status and outcome, to frame what matters most. Nothing is deleted: the rest comes back in Full">Simple</button>
         <button type="button" id="modeFull" role="radio" class="on" title="Full: everything: tests, results, conclusions and recaps, the calendar, requirements, milestones, confidence, plots, comments and History">Full</button>
       </div>
       <div class="group seg" role="tablist">
@@ -79,7 +79,8 @@
         </div>
         <div id="emptyHint" class="empty-hint" hidden>
           <p><strong>Start with your research question</strong> (the RQ card), then add a first hypothesis.</p>
-          <p>New here? <button type="button" data-act="example">Open an example plan</button></p>
+          <p>One file is one project: a PhD, a postdoc, a contract… Its questions can be grouped into studies or papers.</p>
+          <p>New here? <button type="button" data-act="example">Open an example project</button></p>
         </div>
       </div>
     </section>
@@ -97,6 +98,7 @@
           <span id="calTitle" class="cal-title"></span>
           <span class="spacer"></span>
           <span id="calScale" class="seg" role="group" aria-label="Timeline scale"></span>
+          <button type="button" id="calShow" title="Choose the studies, papers and research questions whose planning is shown">Show <span class="cs-n"></span></button>
           <button type="button" id="calColors" title="Choose the colour of each kind of event (task, writing, presentation…)">Colours <span class="kc-dots" aria-hidden="true"></span></button>
           <span class="cal-export" role="group" aria-label="Export the calendar">
             <button type="button" id="calSvg" title="Export the calendar as shown (this month, or the whole timeline) as an SVG image">SVG</button>

@@ -81,10 +81,17 @@
       : (n, p) => `<a href="#" class="lbl" data-goto="${n.id}">${T(n.id, p)}</a>`;
     const txt = (t) => esc(t).replace(/\n/g, '<br>');
     const out = [];
-    const qs = plan.questions, multiQ = qs.length > 1;
-    out.push(`<h1>${esc(plan.title || 'Untitled research plan')}</h1>`);
+    const qs = plan.questions, multiQ = qs.length > 1 || plan.studies.length > 0;
+    const studyH = (st) => `<h3 class="study-h"><span class="lbl">${M.studyLabel(plan, st.id)}</span>${st.title.trim() ? txt(st.title) : `<span class="empty">(untitled ${st.kind})</span>`}</h3>`;
+    out.push(`<h1>${esc(plan.title || 'Untitled project')}</h1>`);
     if (!multiQ) out.push(qs[0].text.trim() ? `<p class="rq">${txt(qs[0].text)}</p>` : '<p class="empty">No research question yet.</p>');
-    else out.push(`<ol class="rqs">${qs.map((q, i) => `<li><span class="lbl">RQ${i + 1}</span><span class="rq">${q.text.trim() ? txt(q.text) : '<span class="empty">(not written yet)</span>'}</span></li>`).join('')}</ol>`);
+    else {
+      const ol = (list) => (list.length ? `<ol class="rqs">${list.map((q) => `<li><span class="lbl">${M.rqLabel(plan, q.id)}</span><span class="rq">${q.text.trim() ? txt(q.text) : '<span class="empty">(not written yet)</span>'}</span></li>`).join('')}</ol>` : '');
+      for (const st of plan.studies) out.push(studyH(st) + ol(M.questionsOf(plan, st.id)));
+      const loose = M.questionsOf(plan, null);
+      if (plan.studies.length && loose.length) out.push('<h3 class="study-h">Other research questions</h3>');
+      out.push(ol(loose));
+    }
     if (plan.context.trim()) out.push(`<p>${txt(plan.context)}</p>`);
     out.push(`<p class="meta">${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${esc(RT.util.date(new Date().toISOString()))}</p>`);
 
@@ -98,11 +105,15 @@
       : '<p class="empty">No conclusions yet. They appear here as tests are completed.</p>');
 
     out.push('<h2>The story</h2>');
-    let any = false;
+    let any = false, inStudy = null;
     for (const q of qs) {
       const chs = s.chapters.filter((c) => c.rq === q.id && c.entries.length);
       if (!chs.length) continue;
       any = true;
+      if ((q.study || null) !== inStudy) {   // the questions come in the order of their studies
+        inStudy = q.study || null;
+        out.push(inStudy ? studyH(M.study(plan, inStudy)) : '<h3 class="study-h">Other research questions</h3>');
+      }
       if (multiQ) out.push(`<h3 class="rq-h"><span class="lbl">${M.rqLabel(plan, q.id)}</span>${q.text.trim() ? txt(q.text) : ''}</h3>`);
       const multi = s.chapters.filter((c) => c.rq === q.id).length > 1;
       for (const ch of chs) {
@@ -174,10 +185,16 @@
   function markdown(plan) {
     const s = collect(plan), T = s.idx.tag;
     const o = [];
-    const qs = plan.questions, multiQ = qs.length > 1;
-    o.push(`# ${plan.title || 'Untitled research plan'}`, '');
+    const qs = plan.questions, multiQ = qs.length > 1 || plan.studies.length > 0, up = plan.studies.length ? 1 : 0;
+    const studyT = (st) => `${M.studyLabel(plan, st.id)}: ${st.title.trim() || `(untitled ${st.kind})`}`;
+    o.push(`# ${plan.title || 'Untitled project'}`, '');
     if (!multiQ) { if (qs[0].text.trim()) o.push(`**Research question:** ${qs[0].text.trim()}`, ''); }
-    else { o.push('**Research questions:**', ''); qs.forEach((q, i) => o.push(`${i + 1}. ${q.text.trim() || '(not written yet)'}`)); o.push(''); }
+    else if (plan.studies.length) {
+      const line = (q) => `${M.rqLabel(plan, q.id)}: ${q.text.trim() || '(not written yet)'}`;
+      plan.studies.forEach((st) => { o.push(`- **${studyT(st)}**`); M.questionsOf(plan, st.id).forEach((q) => o.push(`  - ${line(q)}`)); });
+      M.questionsOf(plan, null).forEach((q) => o.push(`- ${line(q)}`));
+      o.push('');
+    } else { o.push('**Research questions:**', ''); qs.forEach((q, i) => o.push(`${i + 1}. ${q.text.trim() || '(not written yet)'}`)); o.push(''); }
     if (plan.context.trim()) o.push(plan.context.trim(), '');
     o.push(`_${s.stats.total} hypotheses · ${s.stats.tested} tested · ${s.stats.running} running · ${s.stats.planned} planned${s.stats.abandoned ? ` · ${s.stats.abandoned} abandoned` : ''} — written ${D(new Date().toISOString())} with Research Tree_`, '');
 
@@ -192,21 +209,26 @@
     o.push('');
 
     o.push('## The story', '');
+    let inStudy = null;
     for (const q of qs) {
      const all = s.chapters.filter((c) => c.rq === q.id), multi = all.length > 1;
      const chs = all.filter((c) => c.entries.length);
-     if (chs.length && multiQ) o.push(`### ${M.rqLabel(plan, q.id)}: ${q.text.trim() || '(not written yet)'}`, '');
+     if (chs.length && (q.study || null) !== inStudy) {
+       inStudy = q.study || null;
+       o.push(`### ${inStudy ? studyT(M.study(plan, inStudy)) : 'Other research questions'}`, '');
+     }
+     if (chs.length && multiQ) o.push(`${'#'.repeat(3 + up)} ${M.rqLabel(plan, q.id)}: ${q.text.trim() || '(not written yet)'}`, '');
      for (const ch of chs) {
-      if (multi) o.push(`${multiQ ? '####' : '###'} Line of inquiry ${T(ch.root.id)}`, '');
+      if (multi) o.push(`${'#'.repeat(3 + up + (multiQ ? 1 : 0))} Line of inquiry ${T(ch.root.id)}`, '');
       for (const e of ch.entries) {
         const n = e.n, t = n.test;
         if (e.kind === 'final') {
-          o.push(`${'#'.repeat(3 + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id, 'C')} — Final conclusion`, '');
+          o.push(`${'#'.repeat(3 + up + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id, 'C')} — Final conclusion`, '');
           if (e.via.length) o.push(`_Because ${viaText(e.via, T)}._`, '');
           o.push(n.conclusion.trim() || '_(not written)_', '');
           continue;
         }
-        o.push(`${'#'.repeat(3 + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id)} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
+        o.push(`${'#'.repeat(3 + up + (multi ? 1 : 0) + (multiQ ? 1 : 0))} ${T(n.id)} — ${n.hypothesis.trim() || '(hypothesis not written)'}`, '');
         if (e.via.length) o.push(`_Because ${viaText(e.via, T)}._`, '');
         if (e.kind === 'abandoned') { o.push(`**Set aside.** ${sentence(n.notes || n.conclusion)}`.trim(), ''); continue; }
         if (t.method.trim()) o.push(`**Test ${T(n.id, 'T')}:** ${sentence(t.method)}`, '');
@@ -218,7 +240,7 @@
         o.push(`**Result:** ${M.OUTCOME_LABEL[n.outcome]}${n.concludedAt ? ` (${D(n.concludedAt)})` : ''}`, '');
         if (n.conclusion.trim()) o.push(`**${T(n.id, 'C')}:** ${n.conclusion.trim()}`, '');
         const ev = n.evidence.filter((x) => x.label.trim() || x.url.trim() || x.image);
-        if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.image ? `${x.label || 'Plot'} (plot in the plan file)` : x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
+        if (ev.length) o.push(`**Evidence:** ${ev.map((x) => (x.image ? `${x.label || 'Plot'} (plot in the project file)` : x.url ? `[${x.label || x.url}](${x.url})` : x.label)).join(', ')}`, '');
       }
      }
     }

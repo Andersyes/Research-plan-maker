@@ -140,26 +140,57 @@
   }
 
   /* ---------- the plan itself ---------- */
+  /* One question among several: its text, its study or paper when the project has any, and its actions. */
+  function questionItem(plan, q, sel, idx) {
+    const label = M.rqLabel(plan, q.id), i = plan.questions.indexOf(q), only = plan.questions.length < 2;
+    const short = (s) => (s.length > 34 ? s.slice(0, 34) + '…' : s);
+    return `<div class="q-item${q.id === sel ? ' on' : ''}">
+        <label for="f-q-${q.id}" class="q-label">${label}</label>
+        <textarea id="f-q-${q.id}" data-bind="q:${q.id}" rows="2" placeholder="What do you want to find out?">${esc(q.text)}</textarea>
+        ${plan.studies.length ? `<label class="q-in">Part of <select data-q-study="${q.id}" aria-label="Study or paper of ${label}">
+          ${plan.studies.map((s) => `<option value="${s.id}"${q.study === s.id ? ' selected' : ''}>${M.studyLabel(plan, s.id)}${s.title.trim() ? ' — ' + esc(short(s.title.trim())) : ''}</option>`).join('')}
+          <option value=""${q.study ? '' : ' selected'}>No study or paper</option></select></label>` : ''}
+        <div class="q-actions"><span class="hint" title="How this question’s hypotheses are numbered">${idx.rootsOf(q.id).length ? `${i ? `Q${i + 1}·` : ''}H1…` : 'empty'}</span><span class="spacer"></span>
+          <button type="button" data-act="add-root" data-rq="${q.id}">+ Hypothesis</button>
+          <button type="button" data-act="q-show" data-rq="${q.id}">Show</button>
+          <button type="button" data-act="clip-copy-rq" data-rq="${q.id}" title="Copy this question with its whole tree, to paste it as a new question (here or in another project)">Copy</button>
+          ${only ? '' : `<button type="button" class="icon" data-act="q-del" data-rq="${q.id}" title="Remove this question and its hypotheses" aria-label="Remove ${label}">✕</button>`}</div>
+      </div>`;
+  }
+
+  const ADD_STUDY = `<div class="q-actions"><button type="button" data-act="add-study" data-kind="study">+ Study</button>
+        <button type="button" data-act="add-study" data-kind="paper">+ Paper</button>`;
+
   function questionsHTML(plan, sel, idx) {
-    const qs = plan.questions, multi = qs.length > 1;
-    if (!multi) {
+    const qs = plan.questions;
+    if (plan.studies.length) {
+      const last = plan.studies.length - 1, loose = M.questionsOf(plan, null);
+      return `<div class="field"><label>Studies and papers <span class="hint">— each with its research questions</span></label>
+      ${plan.studies.map((s, i) => `<div class="s-item${s.id === sel ? ' on' : ''}">
+        <div class="s-head"><label class="s-label" for="f-s-${s.id}">${M.studyLabel(plan, s.id)}</label>
+          <span class="seg" role="group" aria-label="Study or paper">${M.STUDY_KINDS.map((k) => `<button type="button" class="${s.kind === k ? 'on' : ''}" data-act="s-kind" data-s="${s.id}" data-v="${k}">${M.STUDY_LABEL[k]}</button>`).join('')}</span><span class="spacer"></span>
+          ${last ? `<button type="button" class="icon" data-act="s-move" data-s="${s.id}" data-v="-1" title="Move up, with its questions" aria-label="Move up"${i ? '' : ' disabled'}>↑</button>
+          <button type="button" class="icon" data-act="s-move" data-s="${s.id}" data-v="1" title="Move down, with its questions" aria-label="Move down"${i < last ? '' : ' disabled'}>↓</button>` : ''}
+          <button type="button" class="icon" data-act="s-del" data-s="${s.id}" title="Remove this ${s.kind}; its research questions stay" aria-label="Remove ${M.studyLabel(plan, s.id)}">✕</button></div>
+        <textarea id="f-s-${s.id}" data-bind="s:${s.id}" rows="1" placeholder="Title of the ${s.kind}">${esc(s.title)}</textarea>
+        ${M.questionsOf(plan, s.id).map((q) => questionItem(plan, q, sel, idx)).join('')}
+        <button type="button" data-act="add-q" data-s="${s.id}">+ Add a research question</button></div>`).join('')}
+      ${loose.length ? `<div class="s-none">In no study or paper</div>${loose.map((q) => questionItem(plan, q, sel, idx)).join('')}` : ''}
+      ${ADD_STUDY}<button type="button" data-act="add-q" title="A question of the project that is in no study or paper">+ Question on its own</button></div></div>`;
+    }
+    const group = `<div class="section">${ADD_STUDY}<span class="hint">optional: a level above the research questions, to group them</span></div></div>`;
+    if (qs.length < 2) {
       return `<div class="field"><label for="f-q-${qs[0].id}">Research question <span class="hint">— the root of the tree</span></label>
         <textarea id="f-q-${qs[0].id}" data-bind="q:${qs[0].id}" rows="2" placeholder="What do you want to find out?">${esc(qs[0].text)}</textarea></div>
       <div class="section q-actions"><button type="button" data-act="add-root" data-rq="${qs[0].id}">+ ${idx.roots.length ? 'Add an alternative hypothesis' : 'Add a first hypothesis'}</button>
         <button type="button" data-act="add-q" title="Another question studied at the same time, with its own tree">+ Add a parallel research question</button>
-        <button type="button" data-act="clip-copy-rq" data-rq="${qs[0].id}" title="Copy the question with its whole tree, to paste it as a new question (here or in another plan)">Copy the tree</button></div>`;
+        <button type="button" data-act="clip-copy-rq" data-rq="${qs[0].id}" title="Copy the question with its whole tree, to paste it as a new question (here or in another project)">Copy the tree</button></div>
+      ${group}`;
     }
     return `<div class="field"><label>Research questions <span class="hint">— studied in parallel, each with its own tree</span></label>
-      ${qs.map((q, i) => `<div class="q-item${q.id === sel ? ' on' : ''}">
-        <label for="f-q-${q.id}" class="q-label">RQ${i + 1}</label>
-        <textarea id="f-q-${q.id}" data-bind="q:${q.id}" rows="2" placeholder="What do you want to find out?">${esc(q.text)}</textarea>
-        <div class="q-actions"><span class="hint">${idx.rootsOf(q.id).length ? `hypotheses ${i ? `Q${i + 1}·` : ''}H1…` : 'no hypothesis yet'}</span><span class="spacer"></span>
-          <button type="button" data-act="add-root" data-rq="${q.id}">+ Hypothesis</button>
-          <button type="button" data-act="q-show" data-rq="${q.id}">Show</button>
-          <button type="button" data-act="clip-copy-rq" data-rq="${q.id}" title="Copy this question with its whole tree, to paste it as a new question (here or in another plan)">Copy</button>
-          <button type="button" class="icon" data-act="q-del" data-rq="${q.id}" title="Remove this question and its hypotheses" aria-label="Remove RQ${i + 1}">✕</button></div>
-      </div>`).join('')}
-      <button type="button" data-act="add-q">+ Add a parallel research question</button></div>`;
+      ${qs.map((q) => questionItem(plan, q, sel, idx)).join('')}
+      <button type="button" data-act="add-q">+ Add a parallel research question</button></div>
+      ${group}`;
   }
 
   function planHTML(plan, sel) {
@@ -168,12 +199,12 @@
     const full = !RT.mode.simple;
     const open = full ? M.openComments(plan).filter((o) => o.node) : [];
     return `<div class="panel-inner">
-      <div class="p-kicker">Research plan</div>
-      <div class="field"><label for="f-title">Title</label>
-        <input type="text" id="f-title" data-bind="plan.title" value="${esc(plan.title)}"></div>
+      <div class="p-kicker">Research project</div>
+      <div class="field"><label for="f-title">Title <span class="hint">one file per project: a PhD, a postdoc, a contract…</span></label>
+        <input type="text" id="f-title" data-bind="plan.title" value="${esc(plan.title)}" placeholder="e.g. PhD: aerosols and low clouds"></div>
       ${questionsHTML(plan, sel, idx)}
       <div class="field"><label for="f-ctx">Context <span class="hint">background, motivation, constraints</span></label>
-        <textarea id="f-ctx" data-bind="plan.context" rows="3" placeholder="Why this question matters, what is already known, what you can and cannot do…">${esc(plan.context)}</textarea></div>
+        <textarea id="f-ctx" data-bind="plan.context" rows="3" placeholder="Why this project matters, what is already known, what you can and cannot do…">${esc(plan.context)}</textarea></div>
       ${s.total ? `<div class="section"><h3>Progress</h3><div class="stats">
         ${stat('planned', 'planned')}${stat('running', 'running')}${stat('supported', 'supported')}
         ${stat('refuted', 'refuted')}${stat('inconclusive', 'inconclusive')}${stat('abandoned', 'abandoned')}
@@ -184,6 +215,7 @@
       </div>` : ''}
       ${full ? commentsHTML(plan.comments) : ''}
       <div class="section help"><h3>How it works</h3><ol>
+        <li>This file is one <b>project</b>: your PhD, postdoc or contract. It holds one or more <b>research questions</b>, which you can group into <b>studies</b> or <b>papers</b>.</li>
         <li>Each card is a <b>hypothesis</b> (H) with the <b>test</b> (T) that will decide it.</li>
         ${full ? `<li>Before running the test, write your prediction, what would count as supported or refuted, and how confident you are, then <b>lock</b> it. The date is kept.</li>
         <li>When the test is done, record the <b>outcome</b> — supported, refuted or inconclusive — and write the <b>conclusion</b> (C).</li>
@@ -204,7 +236,7 @@
       ? `<button type="button" class="ev-thumb" data-act="ev-view" data-i="${i}" title="Show at full size">${src ? `<img src="${esc(src)}" alt="${esc(e.label || 'plot')}">` : '<span class="hint">image missing</span>'}</button>` : '';
     return `<div class="ev-item">${pic}<div class="ev-row">
       <input type="text" data-ev="${i}" data-evf="label" value="${esc(e.label)}" placeholder="${e.image ? 'Caption' : 'Label'}" aria-label="Label">
-      ${e.image ? '<span class="hint ev-kind">plot in the plan</span>' : `<input type="text" data-ev="${i}" data-evf="url" value="${esc(e.url)}" placeholder="Link, DOI or file path" aria-label="Link">`}
+      ${e.image ? '<span class="hint ev-kind">plot in the file</span>' : `<input type="text" data-ev="${i}" data-evf="url" value="${esc(e.url)}" placeholder="Link, DOI or file path" aria-label="Link">`}
       ${/^https?:\/\//i.test(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener" title="Open">↗</a>` : ''}
       <button type="button" class="icon" data-act="ev-del" data-i="${i}" title="Remove" aria-label="Remove">✕</button></div></div>`;
   }
@@ -239,7 +271,7 @@
     const short = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
     const rows = ho.requires.map((r, i) => {
       const st = M.reqState(plan, r), t = plan.nodes[r.id];
-      const why = st === 'met' ? 'met' : st === 'waiting' ? 'not yet' : st === 'missing' ? 'no longer in the plan'
+      const why = st === 'met' ? 'met' : st === 'waiting' ? 'not yet' : st === 'missing' ? 'no longer in the project'
         : t ? (t.status === 'abandoned' ? 'it was abandoned' : `it was ${t.outcome}`) : '';
       return `<div class="nx-row req req-${st}"><span class="req-b">${REQ_ICON[st]} ${reqName(plan, idx, r)}</span><span class="hint">${why}</span>
         <a href="#" class="linklike" data-act="goto" data-id="${r.id}">show</a><span class="spacer"></span>
@@ -269,6 +301,8 @@
       <div class="field"><label for="f-ev-title">Title</label>
         <input type="text" id="f-ev-title" data-bind="ev.title" value="${esc(e.title)}" placeholder="e.g. Draft the methods chapter, Lab meeting talk"></div>
       <div class="section"><h3>Kind</h3><div class="chips">${M.EVENT_KINDS.map(chip).join('')}</div></div>
+      ${plan.studies.length || plan.questions.length > 1 ? `<div class="field"><label for="f-ev-about">Part of <span class="hint">the calendar can show or hide each one</span></label>
+        <select id="f-ev-about">${[`<option value="">The whole project</option>`].concat(M.outline(plan).map(({ id, label, text, sub }) => `<option value="${id}"${M.aboutOf(plan, e) === id ? ' selected' : ''}>${sub ? '&nbsp;&nbsp;&nbsp;' : ''}${label}${text ? ' — ' + esc(text.length > 40 ? text.slice(0, 40) + '…' : text) : ''}</option>`)).join('')}</select></div>` : ''}
       <div class="field"><label>When</label>
         <div class="date-row"><input type="date" data-bind="ev.start" value="${e.start}" aria-label="Start">
           <span class="hint">to</span><input type="date" data-bind="ev.end" value="${e.end}" aria-label="End">
@@ -396,7 +430,7 @@
         ${n.evidence.map((e, i) => evidenceRow(e, i)).join('')}
         <div class="ev-actions"><button type="button" data-act="ev-add">+ Add a link or file</button>
           <button type="button" data-act="ev-plot">+ Add a plot</button></div>
-        <p class="hint ev-drop">Plots (PNG, JPG, SVG) are kept inside the plan file. You can also drop or paste an image here.</p></div>
+        <p class="hint ev-drop">Plots (PNG, JPG, SVG) are kept inside the project file. You can also drop or paste an image here.</p></div>
 
       <div class="section"><h3>Notes</h3>
         <textarea id="f-notes" data-bind="notes" rows="2" placeholder="Problems, ideas, people to ask…">${esc(n.notes)}</textarea></div>
@@ -440,7 +474,7 @@
     }
     crumbs.unshift(`<a href="#" data-act="goto" data-id="${rq}">${M.rqLabel(plan, rq)}</a>›`);
     crumbs.push(`<span>${tag}</span>`);
-    const where = ps === 'path' ? 'The results lead here: this is an answer the plan has reached.'
+    const where = ps === 'path' ? 'The results lead here: this is an answer the project has reached.'
       : ps === 'pending' ? 'Reached if the results on the way lead here.' : 'The results went another way: this pathway was not taken.';
     const full = !RT.mode.simple;
     const main = n.parentId
@@ -495,6 +529,16 @@
       return;
     }
     if (e.target.type === 'date') { h.change(); return; }
+    if (e.target.dataset.qStudy) {
+      if (M.setStudy(plan, e.target.dataset.qStudy, e.target.value || null)) { h.change(); render(); }
+      return;
+    }
+    if (id === 'f-ev-about' && ev) {
+      ev.about = e.target.value || null;
+      RT.calendar.reveal(ev.about);
+      h.change(); render();
+      return;
+    }
     if (id !== 'f-rq') return;
     if (!n || n.parentId) return;
     n.rq = e.target.value;
@@ -518,6 +562,11 @@
     if (b && b.startsWith('q:')) {
       const q = M.question(plan, b.slice(2));
       if (q) { q.text = t.value; h.change({ typing: true }); }
+      return;
+    }
+    if (b && b.startsWith('s:')) {
+      const s = M.study(plan, b.slice(2));
+      if (s) { s.title = t.value; h.change({ typing: true }); }
       return;
     }
     if (b) {
@@ -547,7 +596,22 @@
     if (act === 'show-tree') { h.showInTree(h.getSelection()); return; }
     if (act === 'goto-comments') { h.select(a.dataset.id, true); focusComments(); return; }
     if (act === 'add-root') { h.addHypothesis(null, null, a.dataset.rq || null); return; }
-    if (act === 'add-q') { h.addQuestion(); return; }
+    if (act === 'add-q') { h.addQuestion(a.dataset.s || null); return; }
+    if (act === 'add-study') { h.addStudy(a.dataset.kind); return; }
+    if (act === 's-kind' || act === 's-move') {
+      const s = M.study(plan, a.dataset.s);
+      if (!s || (act === 's-kind' ? s.kind === v : !M.moveStudy(plan, s.id, +v))) return;
+      if (act === 's-kind') s.kind = v;
+      h.change(); render();
+      return;
+    }
+    if (act === 's-del') {   // its questions stay: nothing to confirm, and ⌘Z brings it back
+      const label = M.studyLabel(plan, a.dataset.s);
+      if (!M.removeStudy(plan, a.dataset.s)) return;
+      h.select(null); h.change(); render();
+      h.toast(`${label} removed; its research questions stay. ⌘Z to undo.`);
+      return;
+    }
     if ((act === 'cbox-on' || act === 'cbox-off') && n) { h.conclusionBox(n.id, act === 'cbox-on'); render(); return; }
     if (act === 'q-show') { h.select(a.dataset.rq, true); return; }
     if (act === 'q-del') {

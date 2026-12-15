@@ -58,11 +58,13 @@
     return b !== 'inconclusive';                 // before: the two planned branches
   }
 
-  /* Items: one tree per research question, stacked under an invisible top. */
+  /* Items: one tree per research question, stacked under an invisible top.
+   * With studies or papers (optional), each is a card before its questions,
+   * at depth -1. */
   function build(plan, idx, opts) {
     const stubs = opts && 'stubs' in opts ? opts.stubs : state.showStubs;
     const items = [];
-    const top = { key: 'top', kind: 'top', depth: -1, children: [], parent: null, h: 0 };
+    const top = { key: 'top', kind: 'top', depth: -3, children: [], parent: null, h: 0 };
     const count = (id) => idx.children(id).reduce((s, k) => s + 1 + count(k.id), 0);
     const make = (n, parent) => {
       const it = { key: n.id, kind: n.final ? 'final' : 'node', node: n, depth: idx.depth[n.id], children: [], parent };
@@ -71,7 +73,7 @@
       // its conclusion as a box of its own: the follow-ups then leave from it
       let from = it;
       if (n.conclusionBox && !simple()) {
-        from = { key: n.id + ':c', kind: 'concl', node: n, depth: it.depth, slot: 2 * it.depth + 1, w: CONC_W, children: [], parent: it };
+        from = { key: n.id + ':c', kind: 'concl', node: n, depth: it.depth, w: CONC_W, children: [], parent: it };
         items.push(from); it.children.push(from);
       }
       const kids = idx.children(n.id);
@@ -85,9 +87,9 @@
         }
       }
     };
-    plan.questions.forEach((question, i) => {
-      const q = { key: question.id, kind: 'question', q: question, first: i === 0, depth: 0, children: [], parent: top };
-      items.push(q); top.children.push(q);
+    const addQ = (question, parent) => {
+      const q = { key: question.id, kind: 'question', q: question, first: question === plan.questions[0], depth: 0, children: [], parent };
+      items.push(q); parent.children.push(q);
       const roots = idx.rootsOf(question.id);
       roots.forEach((r) => make(r, q));
       if (roots.length && !simple()) items.push({ key: question.id + ':recap', kind: 'recap', q: question, top: q, w: RECAP_W, depth: -2, children: [], parent: null });
@@ -95,11 +97,17 @@
         const add = { key: question.id + ':root', kind: 'stub', parentId: null, branch: null, rq: question.id, first: !roots.length, depth: 1, children: [], parent: q };
         items.push(add); q.children.push(add);
       }
-    });
-    if (stubs) {
-      const add = { key: 'new-rq', kind: 'stub', newRq: true, depth: 0, children: [], parent: top };
-      items.push(add); top.children.push(add);
+    };
+    const stubIn = (parent, o) => { const add = Object.assign({ kind: 'stub', children: [], parent }, o); items.push(add); parent.children.push(add); };
+    for (const s of plan.studies) {
+      const it = { key: s.id, kind: 'study', study: s, depth: -1, children: [], parent: top, between: true };
+      items.push(it); top.children.push(it);
+      RT.model.questionsOf(plan, s.id).forEach((q) => addQ(q, it));
+      if (stubs) stubIn(it, { key: 'new-rq:' + s.id, newRq: true, study: s.id, depth: 0 });
     }
+    RT.model.questionsOf(plan, null).forEach((q) => addQ(q, top));
+    if (stubs && plan.studies.length) stubIn(top, { key: 'new-study', newStudy: true, depth: -1 });
+    else if (stubs) stubIn(top, { key: 'new-rq', newRq: true, depth: 0 });
     return { root: top, items };
   }
 
@@ -115,6 +123,14 @@
   function makeEl(it, plan, idx, sel, memo) {
     const esc = RT.util.esc;
     const cmt = (k) => (k ? `<span class="cmt" title="${k} open comment${k > 1 ? 's' : ''}">💬${k}</span>` : '');
+    if (it.kind === 'study') {
+      const d = document.createElement('div'), s = it.study, k = RT.model.questionsOf(plan, s.id).length;
+      d.className = 'card study' + (sel === s.id ? ' selected' : '');
+      d.dataset.id = s.id; d.tabIndex = 0;
+      d.innerHTML = `<div class="card-head"><span class="hid">${RT.model.studyLabel(plan, s.id)}</span><span class="badge">${k} question${k === 1 ? '' : 's'}</span></div>
+        <div class="card-body"><div class="card-hyp">${s.title.trim() ? esc(s.title) : `<span class="placeholder">Name this ${s.kind}…</span>`}</div></div>`;
+      return d;
+    }
     if (it.kind === 'question') {
       const d = document.createElement('div');
       const text = it.q.text;
@@ -127,9 +143,12 @@
     if (it.kind === 'stub') {
       const b = document.createElement('button');
       b.type = 'button';
-      if (it.newRq) {
-        b.className = 'stub b-root new-rq'; b.dataset.stub = 'new-rq';
-        b.innerHTML = '<span class="stub-ico">+</span>Add a parallel research question';
+      if (it.newStudy) {
+        b.className = 'stub b-root new-rq'; b.dataset.stub = 'new-study';
+        b.innerHTML = '<span class="stub-ico">+</span>Add a study or paper';
+      } else if (it.newRq) {
+        b.className = 'stub b-root new-rq'; b.dataset.stub = 'new-rq|' + (it.study || '');
+        b.innerHTML = `<span class="stub-ico">+</span>${it.study ? 'Add a research question' : 'Add a parallel research question'}`;
       } else if (!it.branch) {
         b.className = 'stub b-root'; b.dataset.stub = '||' + it.rq;
         b.innerHTML = `<span class="stub-ico">+</span>${it.first ? 'Add a first hypothesis' : 'Add an alternative hypothesis'}`;
@@ -234,24 +253,27 @@
 
   /* Positions every item; `extra` is room kept above the tree (an export's
    * title). Returns the size and the map from flow to page coordinates:
-   * {w, h, dir, bands: [{depth, x, y, w, h}], pt(u, v) → [x, y]}. */
+   * {w, h, dir, bands: [{depth, x, y, w, h}], studies: a band or null,
+   * pt(u, v) → [x, y]}. */
   function place(root, items, dir, extra) {
     dir = dir || 'lr'; extra = extra || 0;
     const vert = vertical(dir), rev = dir === 'rl' || dir === 'bt';
     const gap = simple() ? (vert ? GAP_SIDE_SIMPLE : GAP_Y_SIMPLE) : (vert ? GAP_SIDE : GAP_Y);
+    const up = items.some((it) => it.depth === -1) ? 1 : 0;   // studies and papers: one more band, before the questions
     for (const it of items) {
       const w = it.w || CARD_W;
       it.us = vert ? it.h : w;        // size along the flow
       it.cs = vert ? w : it.h;        // size across it
       it.gapAll = gap;
-      it.slot = it.slot != null ? it.slot : 2 * it.depth; // its band: levels even, conclusion boxes odd
+      it.slot = 2 * (it.depth + up) + (it.kind === 'concl' ? 1 : 0); // its band: levels even, conclusion boxes odd
+      if (it.between) it.gap = vert ? GAP_Q_SIDE : GAP_Q;            // between the questions of a study
     }
     root.cs = 0; root.gapAll = gap; root.gap = vert ? GAP_Q_SIDE : GAP_Q;
     across(root, 0);
     // bands: each level as deep as its deepest card, and a band for the
     // conclusion boxes after a level when it has any
     const slotSize = [];
-    for (const it of items) if (it.depth >= 0) slotSize[it.slot] = Math.max(slotSize[it.slot] || 0, it.us);
+    for (const it of items) if (it.kind !== 'recap') slotSize[it.slot] = Math.max(slotSize[it.slot] || 0, it.us);
     const U = [];
     let u = 0, lastGap = 0;
     for (let sl = 0; sl < slotSize.length; sl++) {
@@ -262,7 +284,7 @@
     }
     let vEnd = 0;
     for (const it of items) {
-      if (it.depth < 0) continue;
+      if (it.kind === 'recap') continue;
       it.u = U[it.slot];
       vEnd = Math.max(vEnd, it.v + it.cs);
     }
@@ -298,16 +320,17 @@
       return vert ? { x: ox + pv, y: oy + a, w: cs, h: us } : { x: ox + a, y: oy + pv, w: us, h: cs };
     };
     for (const it of items) {
-      if (it.depth < 0) continue;
+      if (it.kind === 'recap') continue;
       const b = box(it.u, it.v, it.us, it.cs);
       it.x = b.x; it.y = b.y;
     }
     for (const rc of recaps) { const b = box(rc.u, rc.v, rc.us, rc.cs); rc.x = b.x; rc.y = b.y; }
+    const bandAt = (sl) => box(U[sl] || 0, 0, slotSize[sl] || 0, vEnd);
     const bands = [];
-    for (let sl = 0; sl < slotSize.length; sl += 2) bands.push(Object.assign({ depth: sl / 2 }, box(U[sl] || 0, 0, slotSize[sl] || 0, vEnd)));
+    for (let sl = 2 * up; sl < slotSize.length; sl += 2) bands.push(Object.assign({ depth: sl / 2 - up }, bandAt(sl)));
     const w = vert ? ox + vEnd + PAD : ox + uEnd + PAD;
     const h = vert ? oy + uEnd + PAD : oy + vEnd + PAD;
-    return { w, h, dir, bands, pt, recap: recap && box(recap.u, 0, recap.us, vEnd) };
+    return { w, h, dir, bands, pt, studies: up ? bandAt(0) : null, recap: recap && box(recap.u, 0, recap.us, vEnd) };
   }
 
   function render() {
@@ -369,7 +392,7 @@
       const p = it.parent;
       if (!p || p.kind === 'top') continue;
       const u1 = p.u + p.us, v1 = p.v + p.cs / 2, u2 = it.u, v2 = it.v + it.cs / 2;
-      if (p.kind === 'question') { push(curve(u1, v1, u2, v2), 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), p, it); continue; }
+      if (p.kind === 'question' || p.kind === 'study') { push(curve(u1, v1, u2, v2), 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), p, it); continue; }
       if (it.kind === 'concl') { push(curve(u1, v1, u2, v2), 'e-concl' + (p.node.outcome ? ' e-' + p.node.outcome : ''), p, it); continue; }
       const b = it.kind === 'stub' ? it.branch : it.node.branch;
       if (it.kind === 'stub') { push(curve(u1, v1, u2, v2), `e-${b} e-stub`, p, it); continue; }
@@ -539,7 +562,8 @@
     if (c) { h.toggleCollapse(c.dataset.collapse); return; }
     const s = t.closest('[data-stub]');
     if (s) {
-      if (s.dataset.stub === 'new-rq') { h.addQuestion(); return; }
+      if (s.dataset.stub === 'new-study') { h.addStudy(); return; }
+      if (s.dataset.stub.startsWith('new-rq')) { h.addQuestion(s.dataset.stub.split('|')[1] || null); return; }
       const [pid, b, rq] = s.dataset.stub.split('|');
       h.addHypothesis(pid || null, b || null, rq || null);
       return;
@@ -562,11 +586,13 @@
     }
     const v = vertical(size.dir);
     const at = (d) => {
-      const b = size.bands[d];
+      const b = d < 0 ? size.studies : size.bands[d];
       if (!v) return { x: b.x, y: b.y - (TOP - 14), w: CARD_W };
       return { x: PAD, y: size.dir === 'bt' ? b.y + b.h - LEVEL_H : b.y + 2, w: GUTTER - 20 };
     };
-    const out = [Object.assign(at(0), { text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null })];
+    const kinds = new Set(plan.studies.map((s) => s.kind)), many = plan.studies.length > 1;
+    const out = size.studies ? [Object.assign(at(-1), { text: kinds.size > 1 ? 'Studies, papers' : kinds.has('paper') ? (many ? 'Papers' : 'Paper') : (many ? 'Studies' : 'Study'), done: false, pct: null })] : [];
+    if (size.bands.length) out.push(Object.assign(at(0), { text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null }));
     for (let d = 1; d < size.bands.length; d++) {
       const l = lv[d];
       if (l && simple()) out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // no results in Simple

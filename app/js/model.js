@@ -1,6 +1,9 @@
 /* Research Tree — data model.
- * A plan is one JSON object: one or more research questions (`questions`,
- * studied in parallel), and hypotheses stored flat in `nodes`. A first-level
+ * A file is one researcher's project (a PhD, a postdoc, a contract…), called
+ * the plan in this code. It is one JSON object: optional studies and papers
+ * (`studies`), one or more research questions (`questions`, studied in
+ * parallel, each in a study through `study` or on its own), and hypotheses
+ * stored flat in `nodes`. A first-level
  * hypothesis names its question in `rq`. Each hypothesis has one main parent (`parentId` + `branch`, the
  * parent's outcome that leads to it), which places it in the tree and gives it
  * its ID, and may have more parents in `links` (the graph case: two lines of
@@ -12,7 +15,7 @@ window.RT = window.RT || {};
   'use strict';
 
   const FORMAT = 'research-tree';
-  const VERSION = 5;
+  const VERSION = 6;
   const FONTS = ['serif', 'sans', 'rounded', 'mono'];
   /* The tree's font: a CSS stack for the screen, SVG and PNG, and one font
    * that PowerPoint and Keynote have on macOS and Windows. */
@@ -40,6 +43,9 @@ window.RT = window.RT || {};
    * a given outcome. Of an event: that it is done. */
   const NEEDS = ['done', 'supported', 'refuted'];
   const NEED_LABEL = { done: 'test done', supported: 'supported', refuted: 'refuted' };
+  /* The optional level above the research questions. */
+  const STUDY_KINDS = ['study', 'paper'];
+  const STUDY_LABEL = { study: 'Study', paper: 'Paper' };
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const day = (v) => (typeof v === 'string' && DAY_RE.test(v) && !isNaN(new Date(v + 'T00:00:00Z')) ? v : '');
 
@@ -56,7 +62,7 @@ window.RT = window.RT || {};
     const t = now();
     return {
       format: FORMAT, version: VERSION,
-      title: 'Untitled research plan', questions: [{ id: 'q1', text: '' }], context: '', font: 'serif', direction: 'lr',
+      title: 'Untitled project', studies: [], questions: [{ id: 'q1', text: '', study: null }], context: '', font: 'serif', direction: 'lr',
       createdAt: t, updatedAt: t, seq: 0,
       comments: [], snapshots: [], events: [], nodes: {},
     };
@@ -95,9 +101,10 @@ window.RT = window.RT || {};
     return c && question(plan, c.rq) ? c.rq : plan.questions[0].id;
   }
 
-  function addQuestion(plan) {
-    const q = { id: rid('q'), text: '' };
+  function addQuestion(plan, studyId) {
+    const q = { id: rid('q'), text: '', study: study(plan, studyId) ? studyId : null };
     plan.questions.push(q);
+    sortQuestions(plan);
     return q;
   }
 
@@ -106,7 +113,9 @@ window.RT = window.RT || {};
     if (plan.questions.length < 2 || !question(plan, id)) return 0;
     let count = 0;
     for (const n of Object.values(plan.nodes)) if (!n.parentId && n.rq === id && plan.nodes[n.id]) count += removeNode(plan, n.id);
+    const st = question(plan, id).study;
     plan.questions = plan.questions.filter((q) => q.id !== id);
+    for (const e of plan.events) if (e.about === id) e.about = st;   // its events go to its study, or to the whole project
     return count;
   }
 
@@ -115,6 +124,84 @@ window.RT = window.RT || {};
     if (plan.questions.length < 2) return 'RQ';
     return 'RQ' + (plan.questions.findIndex((q) => q.id === id) + 1);
   }
+
+  /* ---------- studies and papers: the optional level above the questions ----------
+   * Questions stay in the order of their studies, those in none last, so that
+   * RQ1, RQ2… read in order down the tree. */
+  const study = (plan, id) => (id && (plan.studies || []).find((s) => s.id === id)) || null;
+  const questionsOf = (plan, studyId) => plan.questions.filter((q) => (q.study || null) === (studyId || null));
+
+  function sortQuestions(plan) {
+    const at = new Map(plan.studies.map((s, i) => [s.id, i]));
+    const pos = (q) => (at.has(q.study) ? at.get(q.study) : at.size);
+    plan.questions = plan.questions.map((q, i) => [q, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  }
+
+  function addStudy(plan, kind) {
+    const s = { id: rid('s'), kind: STUDY_KINDS.includes(kind) ? kind : 'study', title: '' };
+    plan.studies.push(s);
+    return s;
+  }
+
+  /* Removes a study or paper. Its questions stay, in no study, and its events
+   * become the whole project's. */
+  function removeStudy(plan, id) {
+    if (!study(plan, id)) return false;
+    plan.studies = plan.studies.filter((s) => s.id !== id);
+    for (const q of plan.questions) if (q.study === id) q.study = null;
+    for (const e of plan.events) if (e.about === id) e.about = null;
+    sortQuestions(plan);
+    return true;
+  }
+
+  /* Puts a question in a study, or in none. */
+  function setStudy(plan, qid, studyId) {
+    const q = question(plan, qid), to = study(plan, studyId) ? studyId : null;
+    if (!q || (q.study || null) === to) return false;
+    q.study = to;
+    plan.questions = plan.questions.filter((x) => x !== q).concat(q);   // last of its new study
+    sortQuestions(plan);
+    return true;
+  }
+
+  /* Moves a study one place up (-1) or down (1), with its questions. */
+  function moveStudy(plan, id, dir) {
+    const i = plan.studies.findIndex((s) => s.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= plan.studies.length) return false;
+    [plan.studies[i], plan.studies[j]] = [plan.studies[j], plan.studies[i]];
+    sortQuestions(plan);
+    return true;
+  }
+
+  /* "Paper", or "Paper 1", "Paper 2"… when there are several of that kind. */
+  function studyLabel(plan, id) {
+    const s = study(plan, id);
+    if (!s) return '?';
+    const same = plan.studies.filter((x) => x.kind === s.kind);
+    return STUDY_LABEL[s.kind] + (same.length > 1 ? ' ' + (same.indexOf(s) + 1) : '');
+  }
+
+  /* "1 study, 2 papers" */
+  function studiesCount(plan) {
+    return STUDY_KINDS.map((k) => {
+      const c = plan.studies.filter((s) => s.kind === k).length;
+      return c ? `${c} ${k === 'study' ? (c > 1 ? 'studies' : 'study') : k + (c > 1 ? 's' : '')}` : '';
+    }).filter(Boolean).join(', ');
+  }
+
+  /* The studies and questions in reading order: [{id, kind: 'study' | 'question',
+   * label, text, sub}], `sub` for a question inside a study. */
+  function outline(plan) {
+    const q = (x, sub) => ({ id: x.id, kind: 'question', label: rqLabel(plan, x.id), text: x.text.trim(), sub });
+    return plan.studies.flatMap((s) => [{ id: s.id, kind: 'study', label: studyLabel(plan, s.id), text: s.title.trim(), sub: false }]
+      .concat(questionsOf(plan, s.id).map((x) => q(x, true)))).concat(questionsOf(plan, null).map((x) => q(x, false)));
+  }
+
+  /* What an event is about: a study, a question, or null for the whole project. */
+  const aboutOf = (plan, e) => (e.about && (study(plan, e.about) || question(plan, e.about)) ? e.about : null);
+
+  /* "Paper 1", "RQ2" or "Whole project". */
+  const aboutLabel = (plan, id) => (study(plan, id) ? studyLabel(plan, id) : question(plan, id) ? rqLabel(plan, id) : 'Whole project');
 
   /* ---------- graph ---------- */
 
@@ -235,7 +322,7 @@ window.RT = window.RT || {};
 
   /* ---------- events: tasks, writing, talks… on the plan's calendar ---------- */
   function makeEvent(id) {
-    return { id, kind: 'task', title: '', start: '', end: '', done: false, milestone: false, notes: '', requires: [] };
+    return { id, kind: 'task', title: '', start: '', end: '', done: false, milestone: false, about: null, notes: '', requires: [] };
   }
 
   function addEvent(plan, o) {
@@ -368,7 +455,7 @@ window.RT = window.RT || {};
    * new top ids and the new question, if any. */
   function pasteClip(plan, clip, target) {
     let rq = target.rq, newQ = null;
-    if (target.newQuestion) { newQ = addQuestion(plan); newQ.text = clip.question ? clip.question.text : ''; rq = newQ.id; }
+    if (target.newQuestion) { newQ = addQuestion(plan, target.study); newQ.text = clip.question ? clip.question.text : ''; rq = newQ.id; }
     if (target.parentId && (!plan.nodes[target.parentId] || plan.nodes[target.parentId].final || !OUTCOMES.includes(target.branch))) return null;
     for (const [id, v] of Object.entries(clip.assets || {})) if (isImage(v) && !ASSETS.has(id)) ASSETS.set(id, v);
     const src = normNodes(clip.nodes, now(), plan.questions).nodes;
@@ -566,7 +653,7 @@ window.RT = window.RT || {};
       delete c.comments; delete c.collapsed; delete c.conclusionBox;
       nodes[n.id] = c;
     }
-    const s = { id: rid('s'), name, at: now(), data: { title: plan.title, questions: clone(plan.questions), context: plan.context, nodes } };
+    const s = { id: rid('sn'), name, at: now(), data: { title: plan.title, studies: clone(plan.studies), questions: clone(plan.questions), context: plan.context, nodes } };
     plan.snapshots.push(s);
     return s;
   }
@@ -598,13 +685,27 @@ window.RT = window.RT || {};
     const meta = ['title', 'context']
       .filter((k) => (old[k] || '') !== (plan[k] || ''))
       .map((k) => ({ f: k, before: old[k] || '', after: plan[k] || '' }));
-    // research questions, matched by id
-    const oldQ = old.questions || [];
+    // studies and papers, then research questions, matched by id
+    const oldS = old.studies || [], oldQ = old.questions || [];
+    const sname = (list, id) => studyLabel({ studies: list }, id).toLowerCase();
+    for (const s of plan.studies) {
+      const o = oldS.find((x) => x.id === s.id);
+      if (!o) meta.push({ f: sname(plan.studies, s.id) + ' (added)', before: '', after: s.title });
+      else {
+        if (o.title !== s.title) meta.push({ f: sname(plan.studies, s.id), before: o.title, after: s.title });
+        if (o.kind !== s.kind) meta.push({ f: `${sname(plan.studies, s.id)} (kind)`, before: STUDY_LABEL[o.kind], after: STUDY_LABEL[s.kind] });
+      }
+    }
+    for (const o of oldS) if (!study(plan, o.id)) meta.push({ f: sname(oldS, o.id) + ' (removed)', before: o.title, after: '' });
+    const inStudy = (list, id) => (list.some((s) => s.id === id) ? studyLabel({ studies: list }, id) + (study({ studies: list }, id).title.trim() ? ' — ' + study({ studies: list }, id).title.trim() : '') : 'no study');
     const qname = (list, id) => (list.length < 2 ? 'research question' : 'research question ' + (list.findIndex((q) => q.id === id) + 1));
     for (const q of plan.questions) {
       const o = oldQ.find((x) => x.id === q.id);
       if (!o) meta.push({ f: qname(plan.questions, q.id) + ' (added)', before: '', after: q.text });
-      else if (o.text !== q.text) meta.push({ f: qname(plan.questions, q.id), before: o.text, after: q.text });
+      else {
+        if (o.text !== q.text) meta.push({ f: qname(plan.questions, q.id), before: o.text, after: q.text });
+        if ((o.study || null) !== (q.study || null)) meta.push({ f: qname(plan.questions, q.id) + ' (part of)', before: inStudy(oldS, o.study), after: inStudy(plan.studies, q.study) });
+      }
     }
     for (const o of oldQ) if (!question(plan, o.id)) meta.push({ f: qname(oldQ, o.id) + ' (removed)', before: o.text, after: '' });
     const where = (ix, list, n) => (n.parentId ? `${ix.tag(n.parentId)} if ${n.branch}` : (list.length < 2 ? 'the research question' : 'RQ' + (Math.max(0, list.findIndex((q) => q.id === n.rq)) + 1)));
@@ -670,6 +771,7 @@ window.RT = window.RT || {};
       e.title = str(r.title); e.notes = str(r.notes);
       e.start = day(r.start); e.end = day(r.end);
       e.done = !!r.done; e.milestone = !!r.milestone;
+      e.about = typeof r.about === 'string' && r.about ? r.about : null;
       e.requires = normReqs(r.requires);
       return e;
     });
@@ -686,18 +788,31 @@ window.RT = window.RT || {};
     }
   }
 
-  /* Questions from a file: `questions` (version 3) or `question` (1 and 2). */
-  function normQuestions(raw) {
-    const seen = new Set(), out = [];
+  function normStudies(list) {
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).filter((s) => s && typeof s === 'object').map((s) => {
+      let id = typeof s.id === 'string' && s.id ? s.id : rid('s');
+      if (seen.has(id)) id = rid('s');
+      seen.add(id);
+      return { id, kind: STUDY_KINDS.includes(s.kind) ? s.kind : 'study', title: str(s.title) };
+    });
+  }
+
+  /* Questions from a file: `questions` (version 3) or `question` (1 and 2),
+   * in the order of their studies. */
+  function normQuestions(raw, studies) {
+    const seen = new Set((studies || []).map((s) => s.id)), out = [];
     const list = Array.isArray(raw.questions) ? raw.questions : [{ id: 'q1', text: str(raw.question) }];
     for (const q of list) {
       if (!q || typeof q !== 'object') continue;
       let id = typeof q.id === 'string' && q.id ? q.id : rid('q');
       if (seen.has(id)) id = rid('q');
       seen.add(id);
-      out.push({ id, text: str(q.text) });
+      out.push({ id, text: str(q.text), study: (studies || []).some((s) => s.id === q.study) ? q.study : null });
     }
-    return out.length ? out : [{ id: 'q1', text: '' }];
+    const p = { studies: studies || [], questions: out.length ? out : [{ id: 'q1', text: '', study: null }] };
+    sortQuestions(p);
+    return p.questions;
   }
 
   /* Fills what is missing and repairs broken parents, loops and links.
@@ -744,30 +859,33 @@ window.RT = window.RT || {};
   }
 
   function normalize(raw) {
-    if (!raw || typeof raw !== 'object') throw new Error('this is not a research plan file');
-    if (raw.format !== FORMAT) throw new Error('this file is not a Research Tree plan');
-    if (Number(raw.version) > VERSION) throw new Error('this plan was saved by a newer version of Research Tree');
+    if (!raw || typeof raw !== 'object') throw new Error('this is not a Research Tree file');
+    if (raw.format !== FORMAT) throw new Error('this is not a Research Tree file');
+    if (Number(raw.version) > VERSION) throw new Error('this project was saved by a newer version of Research Tree');
     const p = newPlan();
     for (const k of ['title', 'context', 'createdAt', 'updatedAt']) if (typeof raw[k] === 'string') p[k] = raw[k];
-    p.questions = normQuestions(raw);
+    p.studies = normStudies(raw.studies);
+    p.questions = normQuestions(raw, p.studies);
     p.font = FONTS.includes(raw.font) ? raw.font : 'serif';
     p.direction = DIRECTIONS.includes(raw.direction) ? raw.direction : 'lr';
     const { nodes, maxSeq } = normNodes(raw.nodes, p.createdAt, p.questions);
     p.nodes = nodes;
     p.events = normEvents(raw.events);
+    for (const e of p.events) e.about = aboutOf(p, e);
     repairReqs(p);
     if (raw.assets && typeof raw.assets === 'object') for (const [id, v] of Object.entries(raw.assets)) if (isImage(v)) ASSETS.set(id, v);
     p.seq = Math.max(maxSeq, Number(raw.seq) || 0);
     p.comments = normComments(raw.comments);
     p.snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.filter((s) => s && s.data).map((s) => {
       const d = s.data;
-      const questions = normQuestions(d);
+      const studies = normStudies(d.studies);
+      const questions = normQuestions(d, studies);
       if (!Array.isArray(d.questions)) questions[0].id = p.questions[0].id; // older files: the one question is the first one now
       const nodes = normNodes(d.nodes, p.createdAt, questions).nodes;
       for (const n of Object.values(nodes)) { delete n.comments; delete n.collapsed; delete n.conclusionBox; } // as takeSnapshot stores them
       return {
         id: typeof s.id === 'string' ? s.id : rid('s'), name: str(s.name) || 'Snapshot', at: typeof s.at === 'string' ? s.at : p.createdAt,
-        data: { title: str(d.title), questions, context: str(d.context), nodes },
+        data: { title: str(d.title), studies, questions, context: str(d.context), nodes },
       };
     }) : [];
     return p;
@@ -793,11 +911,11 @@ window.RT = window.RT || {};
     text = String(text || '').replace(/^﻿/, '');
     if (/^\s*</.test(text)) {
       const m = text.match(PAGE_RE);
-      if (!m) throw new Error('this page does not contain a Research Tree plan');
+      if (!m) throw new Error('this page does not contain a Research Tree project');
       text = m[1];
     }
     let raw;
-    try { raw = JSON.parse(text); } catch (e) { throw new Error('the file is damaged or is not a plan (it is not valid JSON)'); }
+    try { raw = JSON.parse(text); } catch (e) { throw new Error('the file is damaged or is not a Research Tree project (it is not valid JSON)'); }
     return normalize(raw);
   }
 
@@ -826,6 +944,7 @@ window.RT = window.RT || {};
   RT.model = {
     FORMAT, VERSION, FONTS, FONT_STACK, fontOf, DIRECTIONS, DIRECTION_LABEL, directionOf, OUTCOMES, SLOT, OUTCOME_LABEL, STATUSES, STATUS_LABEL, ICON,
     question, rqOf, addQuestion, removeQuestion, rqLabel,
+    STUDY_KINDS, STUDY_LABEL, study, questionsOf, addStudy, removeStudy, setStudy, moveStudy, studyLabel, studiesCount, outline, aboutOf, aboutLabel,
     newPlan, addHypothesis, removeNode, descendants, index, pathState, visual, badge,
     parentsOf, edgesOut, reachable, canLink, addLink, setBranch,
     EVENT_KINDS, EVENT_LABEL, NEEDS, NEED_LABEL, day, eventOf, holder, reqState, reqSummary, canRequire, addRequirement,

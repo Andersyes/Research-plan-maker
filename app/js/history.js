@@ -31,7 +31,7 @@
     const plan = h.getPlan(), snap = current(plan);
     const o = [];
     o.push('<h1>History</h1>');
-    o.push('<p class="meta">Take a snapshot when you commit to a plan: a proposal, a committee meeting, the start of a year. Later, compare it with what actually happened. Snapshots are saved in the plan file.</p>');
+    o.push('<p class="meta">Take a snapshot when you commit to a plan: a proposal, a committee meeting, the start of a year. Later, compare it with what actually happened. Snapshots are saved in the project file.</p>');
     o.push(`<div class="snap-take"><input type="text" id="f-snap" placeholder="Name, e.g. Thesis proposal" aria-label="Snapshot name">
       <button type="button" class="primary" data-act="snap">Take a snapshot</button></div>`);
     if (!plan.snapshots.length) {
@@ -68,7 +68,7 @@
     const mine = backups.filter((b) => b.name === name);
     const list = showAll || !name ? backups : mine;
     const o = ['<h2>Saved versions on this computer</h2>'];
-    o.push('<p class="meta">Each time a plan is opened or saved, a copy is kept here (the last 30 of each file), so a bad save or a damaged file can be undone. They stay on this computer and are not in the plan file.</p>');
+    o.push('<p class="meta">Each time a project is opened or saved, a copy is kept here (the last 30 of each file), so a bad save or a damaged file can be undone. They stay on this computer and are not in the project file.</p>');
     if (!list.length) o.push(`<p class="empty">${backups.length ? 'No saved versions of this file yet.' : 'No saved versions yet.'}</p>`);
     else {
       o.push('<ul class="backups">');
@@ -100,7 +100,7 @@
       <span class="spacer"></span></p><p><button type="button" data-act="copy-md">Copy as Markdown</button></p>`);
 
     if (c.meta.length) {
-      o.push('<h3>The plan</h3>');
+      o.push('<h3>The project</h3>');
       for (const m of c.meta) o.push(`<div class="chg"><span class="k">${m.f}</span><del>${esc(show(m.before))}</del><ins>${esc(show(m.after))}</ins></div>`);
     }
     if (c.results.length) {

@@ -23,7 +23,7 @@
 
   const S = {
     plan: null,
-    sel: null,                                          // null, a research question, node or event id
+    sel: null,                                          // null, a study, research question, node or event id
     clip: null,                                         // the last copied hypotheses (when the clipboard can't be read)
     file: { name: null, handle: null, lastModified: null },
     saved: '',                                          // snapshot at the last save/open
@@ -96,7 +96,7 @@
 
   function restore() {
     S.plan = JSON.parse(S.present);
-    if (S.sel && !S.plan.nodes[S.sel] && !M.question(S.plan, S.sel) && !M.eventOf(S.plan, S.sel)) S.sel = null;
+    if (S.sel && !S.plan.nodes[S.sel] && !M.question(S.plan, S.sel) && !M.study(S.plan, S.sel) && !M.eventOf(S.plan, S.sel)) S.sel = null;
     persistDraft();
     scheduleAutosave();
     RT.panel.render();
@@ -139,7 +139,7 @@
       if (S.view === 'calendar') RT.calendar.render();
       if (S.view === 'story') RT.story.render();
       if (S.view === 'history') RT.history.render();
-      $('emptyHint').hidden = Object.keys(S.plan.nodes).length > 0 || S.plan.questions.length > 1 || !!S.plan.questions[0].text.trim();
+      $('emptyHint').hidden = Object.keys(S.plan.nodes).length > 0 || S.plan.studies.length > 0 || S.plan.questions.length > 1 || !!S.plan.questions[0].text.trim();
     };
     requestAnimationFrame(run);
     setTimeout(run, 60); // animation frames pause in background tabs
@@ -157,7 +157,7 @@
   }
 
   function chrome() {
-    const title = S.plan.title.trim() || 'Untitled research plan';
+    const title = S.plan.title.trim() || 'Untitled project';
     const st = saveState();
     $('docTitle').textContent = title;
     $('fileName').textContent = S.file.name || 'not saved to a file yet';
@@ -216,14 +216,32 @@
     RT.panel.focusFirst();
   }
 
-  /* A research question studied in parallel, with its own tree. */
-  function addQuestion() {
-    const q = M.addQuestion(S.plan);
+  const focusField = (id) => {
+    const box = document.getElementById(id);
+    if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+  };
+
+  /* A research question studied in parallel, with its own tree; in a study or
+   * paper when one is given. */
+  function addQuestion(studyId) {
+    const q = M.addQuestion(S.plan, studyId);
     S.sel = q.id; S.reveal = q.id;
     change();
     RT.panel.render();
-    const box = document.getElementById('f-q-' + q.id);
-    if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+    focusField('f-q-' + q.id);
+  }
+
+  /* A study or paper: the optional level above the questions. The first one
+   * takes the questions already there. */
+  function addStudy(kind) {
+    const first = !S.plan.studies.length;
+    const s = M.addStudy(S.plan, kind || (first ? 'study' : S.plan.studies[S.plan.studies.length - 1].kind));
+    if (first) for (const q of S.plan.questions.slice()) M.setStudy(S.plan, q.id, s.id);
+    S.sel = s.id; S.reveal = s.id;
+    if (first) S.fitNext = true;
+    change();
+    RT.panel.render();
+    focusField('f-s-' + s.id);
   }
 
   function deleteNode(id) {
@@ -326,6 +344,7 @@
       if (!b) return;
       target = { parentId: S.sel, branch: b };
     } else if (M.question(plan, S.sel)) target = { rq: S.sel };
+    else if (M.study(plan, S.sel)) target = { newQuestion: true, study: S.sel };
     else if (M.eventOf(plan, S.sel)) { toast('Select a hypothesis or a research question to paste into.'); return; }
     else {
       const items = [{ value: 'new', html: '+ As a new research question' }].concat(plan.questions.map((q) => ({ value: q.id, html: `Under ${M.rqLabel(plan, q.id)}${q.text.trim() ? ' — ' + RT.util.esc(q.text.trim().slice(0, 40)) : ''}` })));
@@ -365,7 +384,7 @@
     commit();
     if (!isDirty()) return true;
     if (S.file.handle && !S.autosavePaused && await save(false)) return true;
-    return RT.ui.confirm('This plan has changes that are not saved to a file. Discard them?', { title: 'Unsaved changes', okLabel: 'Discard', danger: true });
+    return RT.ui.confirm('This project has changes that are not saved to a file. Discard them?', { title: 'Unsaved changes', okLabel: 'Discard', danger: true });
   }
 
   async function newPlan() {
@@ -378,7 +397,7 @@
   /* Pick one of the example plans (RT.examples) and open it. */
   async function openExample() {
     const ex = RT.examples.length > 1
-      ? await RT.ui.menu($('btnExample'), 'Open an example plan', RT.examples.map((e) => ({ value: e, cls: 'ex-item',
+      ? await RT.ui.menu($('btnExample'), 'Open an example project', RT.examples.map((e) => ({ value: e, cls: 'ex-item',
         html: `<b>${RT.util.esc(e.title)}</b><span class="hint">${RT.util.esc(e.blurb)}</span>` })))
       : RT.examples[0];
     if (!ex || !(await discardOK())) return;
@@ -397,7 +416,7 @@
     catch (e) { toast(`Could not open ${r.file.name}: ${e.message}. Versions saved earlier on this computer are in History.`, 10000); return; }
     load(plan, r.file);
     backup(M.serialize(plan), 'opened');
-    if (r.page) toast('Opened the plan from a shared page. Save makes it a plan file you can keep editing.', 7000);
+    if (r.page) toast('Opened the project from a shared page. Save makes it a project file you can keep editing.', 7000);
     else toast('Opened ' + r.file.name + (r.file.handle ? '' : '. Save will make a new file.'));
   }
 
@@ -462,7 +481,7 @@
         const lm = await RT.files.lastModified(S.file, !auto);
         if (lm === 'missing') {
           if (auto) { pauseAutosave('the file was moved or deleted'); return false; }
-          toast(`${S.file.name} was moved or deleted. Choose where to save the plan.`, 6000);
+          toast(`${S.file.name} was moved or deleted. Choose where to save the project.`, 6000);
           as = true;
         } else if (typeof lm === 'number' && S.file.lastModified != null && lm > S.file.lastModified) {
           if (auto) { S.seenOutside = lm; pauseAutosave('the file was changed outside Research Tree'); toast(`${S.file.name} was changed outside Research Tree, maybe by a co-author. Autosave is paused so their version is not overwritten.`, 0, { label: 'Reload theirs', run: reloadFromDisk }); return false; }
@@ -478,7 +497,7 @@
       try { f = as ? await RT.files.saveAs(text, S.file.name || suggested()) : await RT.files.save(text, S.file, suggested()); }
       catch (e) {
         if (e && e.name === 'FileGone' && !auto) {
-          toast(`${S.file.name} was moved or deleted. Choose where to save the plan.`, 6000);
+          toast(`${S.file.name} was moved or deleted. Choose where to save the project.`, 6000);
           try { f = await RT.files.saveAs(text, S.file.name || suggested()); } catch (e2) { e = e2; f = undefined; }
         }
         if (f === undefined) {
@@ -598,7 +617,7 @@
       getSelection: () => S.sel,
       getView: () => S.view,
       unschedule,
-      change, select, addHypothesis, addQuestion, deleteNode, toggleCollapse, conclusionBox, editConclusion, setFinal, clip, paste, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, addStudy, deleteNode, toggleCollapse, conclusionBox, editConclusion, setFinal, clip, paste, openExample, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };
@@ -702,7 +721,7 @@
           if (!isDirty()) return;
           e.preventDefault();
           if (S.file.handle && !S.autosavePaused && await save(false)) { await win.destroy(); return; }
-          if (await RT.ui.confirm('This plan has changes that are not saved to a file. Close anyway? They are kept as a draft and come back when you open Research Tree again.', { title: 'Unsaved changes', okLabel: 'Close', danger: true })) await win.destroy();
+          if (await RT.ui.confirm('This project has changes that are not saved to a file. Close anyway? They are kept as a draft and come back when you open Research Tree again.', { title: 'Unsaved changes', okLabel: 'Close', danger: true })) await win.destroy();
         });
       } catch (e) { /* older runtime: closing works without the check */ }
     }

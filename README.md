@@ -1,7 +1,8 @@
 # Research Tree
 
-A tool for planning and following a research project as a tree of hypotheses.
+A tool for planning and following a research project as a tree of hypotheses. One file is one project: your PhD, your postdoc, a contract.
 
+- A project holds one or more **research questions** (RQ), which can be grouped into **studies** or **papers**.
 - Each card is a **hypothesis** (H) with the **test** (T) that will decide it.
 - A test has three possible outcomes: **supported**, **refuted** or **inconclusive**. Each outcome opens a branch for the next hypothesis.
 - When a test is done, the card takes the colour of its outcome and you write the **conclusion** (C). The conclusion can also be drawn as a **box of its own** between the hypothesis and the next ones, so they clearly follow from what the test showed.
@@ -9,7 +10,7 @@ A tool for planning and following a research project as a tree of hypotheses.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
 - Some pathways end with a definitive answer to the research question: a hypothesis at the end of a branch can be turned into a **final conclusion** (■), which ends the pathway there.
 - At the end of each research question's tree, a **recap** lists what its tests found: the final conclusions the results have reached first, then each result and its conclusion, in tree order.
-- The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them.
+- The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them, for the whole project or only the studies and questions you choose.
 
 ## Running it
 
@@ -17,7 +18,7 @@ A tool for planning and following a research project as a tree of hypotheses.
 
 Open `app/index.html`. There is nothing to install, no server and no account, and it works offline.
 
-Plans are saved as `.research.json` files wherever you choose: a project folder, a shared drive, a git repository.
+Projects are saved as `.research.json` files wherever you choose: a project folder, a shared drive, a git repository.
 
 - **Chrome and Edge:** Save writes back to the file you opened, and **Autosave** (on by default) saves it two seconds after each change. After a reload the app still knows which file it was; the first Save asks the browser for permission again.
 - **Firefox and Safari:** Open reads a file you pick, and Save downloads a new copy each time (no Autosave).
@@ -74,7 +75,7 @@ npm run desktop
 
 ## Saving and sharing
 
-**The file is the real copy.** A plan is one `.research.json` file: plain text, readable, small, and fine in git, Dropbox, OneDrive, Google Drive or an email attachment. File names made from the title use only letters, digits and dashes, so they work on every system.
+**The file is the real copy.** A project is one `.research.json` file: plain text, readable, small, and fine in git, Dropbox, OneDrive, Google Drive or an email attachment. File names made from the title use only letters, digits and dashes, so they work on every system.
 
 **Saving is safe.** The new version is written next to the old one, read back and checked, and only then replaces it. A save that fails (a full disk, a lost network drive) leaves the old file whole, and says so. If the file was moved or deleted, Save asks where to put it.
 
@@ -97,7 +98,9 @@ npm run desktop
 | Put a conclusion between two hypotheses | Point at a hypothesis and click **+ C1** on the side its follow-ups leave from, or **+ Show as a box in the tree** under Conclusion in the side panel. The box shows the outcome and the conclusion; click it to write the conclusion, ✕ to take the box away (the conclusion stays with the hypothesis) |
 | End a pathway with an answer to the question | Select a hypothesis at the end of a branch → **■ Make it a final conclusion** (under Next hypotheses). Its text becomes the conclusion; write the answer it gives. **Turn back into a hypothesis** brings back its hypothesis, test and result. See [Final conclusions](#final-conclusions) |
 | Add an alternative first hypothesis | **Add an alternative hypothesis** under the RQ |
-| Study several research questions at once | **Add a parallel research question**, under the last tree or in the plan panel. Each question has its own tree |
+| Study several research questions at once | **Add a parallel research question**, under the last tree or in the project panel. Each question has its own tree |
+| Group questions into a study or a paper | **+ Study** or **+ Paper** in the project panel (click the background of the tree). The first one takes the questions already there. See [Studies and papers](#studies-and-papers) |
+| Move a question to another study or paper | **Part of**, under the question in the project panel |
 | Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
 | Turn the tree | The direction menu next to the font: left to right (the default), top to bottom, right to left or bottom to top. Saved with the plan and used in exports |
 | Make the side panel's text larger or smaller | **A−** / **A+** at the top of the panel (click the percentage for 100 %) |
@@ -112,7 +115,9 @@ npm run desktop
 | Plan when a test runs | **When**: a start and an end date. **◆ Milestone** puts it in the calendar as a milestone |
 | See the calendar | **Calendar** → **Month** or **Timeline** (days, weeks or months). Drag a bar to move it, its ends to change its dates; click an undated item to schedule it |
 | Take something off the calendar | Select it and press Delete, click the **✕** at the end of its timeline row, or **Remove from the calendar** / **Clear dates** in the panel. Only the dates go: a hypothesis stays in the tree, an event stays without dates |
-| Choose the colours of the events | **Colours** in the calendar's toolbar: a colour for each kind (task, writing, presentation, meeting, deadline, other), or a set (Default, Colour-blind safe, Bright, Soft). They are yours, kept in this browser for every plan, and the exports use them |
+| Show only some of the planning | **Show** in the calendar's toolbar: tick the studies, papers, research questions and project events to show, or **Only** for one of them. Pointing at a heading of the timeline also gives **Hide** |
+| Say what an event is for | **Part of** in the event's panel: the whole project, a study or paper, or a research question. **+ event** on a heading of the timeline adds one there |
+| Choose the colours of the events | **Colours** in the calendar's toolbar: a colour for each kind (task, writing, presentation, meeting, deadline, other), or a set (Default, Colour-blind safe, Bright, Soft). They are yours, kept in this browser for every project, and the exports use them |
 | Export the calendar | **SVG**, **PNG** or **PPTX** in the calendar's toolbar: the month shown, or the whole timeline at its scale. See [Exporting the calendar](#exporting-the-calendar) |
 | Add a task, a presentation, a writing session… | **Calendar** → **+ Event**, or double-click a day in the month. An event has a kind, dates, notes, requirements, and can be a milestone |
 | Copy part of the tree | Select a hypothesis and ⌘C (copies it with its follow-ups) or ⌘X; select where it goes and ⌘V. On a hypothesis you pick the branch, on an RQ it becomes a first-level hypothesis, with nothing selected it goes to a new or existing question. The buttons in the panel do the same |
@@ -143,11 +148,13 @@ IDs are computed, not stored, so they stay right when you add or delete hypothes
 
 ### Simple and Full
 
-**Simple** is for framing what matters most: only the research questions and the hypotheses, with their status and outcome, and which outcome of one leads to the next. Cards hold just the hypothesis and its status or outcome, in larger type and with more room between them; level labels drop their progress. Tests, conclusions and conclusion boxes, recaps, extra parents ("Follows from"), requirements, dates, milestones, confidence, plots, notes and comments are hidden, as are the Calendar and History tabs; the panel keeps the hypothesis, its status and outcome, its next hypotheses, copy and paste, and Delete. **Full** shows everything. Switching never deletes anything: what Simple hides is still in the plan and comes back in Full. The choice is kept on this computer, not in the plan file. Exports (SVG, PNG, PPTX, Share page) show the tree as the current view shows it.
+**Simple** is for framing what matters most: only the studies and papers, the research questions and the hypotheses, with their status and outcome, and which outcome of one leads to the next. Cards hold just the hypothesis and its status or outcome, in larger type and with more room between them; level labels drop their progress. Tests, conclusions and conclusion boxes, recaps, extra parents ("Follows from"), requirements, dates, milestones, confidence, plots, notes and comments are hidden, as are the Calendar and History tabs; the panel keeps the hypothesis, its status and outcome, its next hypotheses, copy and paste, and Delete. **Full** shows everything. Switching never deletes anything: what Simple hides is still in the plan and comes back in Full. The choice is kept on this computer, not in the project file. Exports (SVG, PNG, PPTX, Share page) show the tree as the current view shows it.
 
 ### Calendar and timeline
 
-Give a test a start and end date (**When**, in its panel) and it shows in the **Calendar** tab. Other things the plan depends on, such as an ethics form, a conference talk or a chapter to write, are **events**, added with **+ Event**. **Month** lays them out on a month grid; **Timeline** puts one row per item, in the order of the tree, with the tree's links and the requirements drawn as arrows between the bars, and a line for today, so you can see where you are and what waits on what. Its rows stretch to fill the window's height, with bigger bars and text when there are few of them; with many, they keep a minimum height and the timeline scrolls. Overdue items (past their end and not done) are outlined in red. Items without dates are listed under the calendar: click one to give it dates. Tests and events marked **◆ Milestone** are drawn as diamonds. Each kind of event has its colour; **Colours** lets you pick your own, or a colour-blind-safe set. Your colours are kept in this browser (not in the plan), apply to every plan, and are used by the exports; on a filled bar the text turns dark when the colour is light.
+Give a test a start and end date (**When**, in its panel) and it shows in the **Calendar** tab. Other things the plan depends on, such as an ethics form, a conference talk or a chapter to write, are **events**, added with **+ Event**. **Month** lays them out on a month grid; **Timeline** puts one row per item, in the order of the tree and under its study and research question, with the tree's links and the requirements drawn as arrows between the bars, and a line for today, so you can see where you are and what waits on what. Its rows stretch to fill the window's height, with bigger bars and text when there are few of them; with many, they keep a minimum height and the timeline scrolls. Overdue items (past their end and not done) are outlined in red. Items without dates are listed under the calendar: click one to give it dates. Tests and events marked **◆ Milestone** are drawn as diamonds. Each kind of event has its colour; **Colours** lets you pick your own, or a colour-blind-safe set. Your colours are kept in this browser (not in the file), apply to every project, and are used by the exports; on a filled bar the text turns dark when the colour is light.
+
+**Show** chooses whose planning is on the calendar: each study or paper, each research question, the events a study has of its own, and the events of the whole project. It applies to the month, the timeline and their exports, whose subtitle says what they show. The button tells when something is hidden. The choice is kept on this computer for each project, not in the file, and hides nothing anywhere else. An event belongs to the whole project unless you say otherwise under **Part of**; when only one study or question is shown, **+ Event** adds the event to it.
 
 The calendar only changes dates. Taking a hypothesis off the calendar (Delete, **✕**, **Remove from the calendar**) clears its test's dates and leaves the hypothesis in the tree; hypotheses can't be deleted or cut from the Calendar tab, only from the Tree. Events can be taken off the calendar the same way, or deleted with **Delete this event**.
 
@@ -167,11 +174,20 @@ Some pathways do not need another hypothesis: their result answers the research 
 
 ### Copy and paste
 
-⌘C on a hypothesis copies it with all its follow-ups (and their conclusions, requirements, plots and dates); **Copy the tree** in a research question's panel copies the whole question. Paste with ⌘V on a hypothesis (you choose the branch), on a research question, or with nothing selected (a new research question). The copy gets new IDs; links and requirements inside the copied part point to the copies, those to the rest of the plan are kept. You can paste into another plan: the clip goes through the system clipboard as JSON.
+⌘C on a hypothesis copies it with all its follow-ups (and their conclusions, requirements, plots and dates); **Copy the tree** in a research question's panel copies the whole question. Paste with ⌘V on a hypothesis (you choose the branch), on a research question, or with nothing selected (a new research question). The copy gets new IDs; links and requirements inside the copied part point to the copies, those to the rest of the plan are kept. You can paste into another project: the clip goes through the system clipboard as JSON.
+
+### Studies and papers
+
+A file is meant for one researcher's project: a PhD, a postdoc, a contract. Above its research questions there can be one more level, the **study** or **paper**, each with one or more questions. It is optional: without it, the tree starts at the questions as before.
+
+- Add one with **+ Study** or **+ Paper** in the project panel, or **Add a study or paper** in the tree once there is one. The first one takes the questions already there; a question can also stay in none.
+- Each is a dark card before its questions in the tree, in the image and slide exports, and a heading in the research story and the timeline. With several of a kind they are numbered: Paper 1, Paper 2.
+- In the project panel, give it a title, switch it between study and paper, move it up or down with its questions, or remove it. Its questions and hypotheses stay (⌘Z undoes it), and its events become the whole project's.
+- Questions are numbered from top to bottom, so RQ numbers, and the `Q2·` of their hypotheses, can change when a question or a study moves.
 
 ### Parallel research questions
 
-A plan can hold several research questions studied at the same time, such as the chapters of a thesis or the work packages of a project. Each question has its own tree, stacked under the first, and the progress, comments, research story and History cover all of them. A first-level hypothesis can be moved to another question (**Follows from** in its panel), and a hypothesis can follow from results under another question. Removing a question removes its hypotheses (⌘Z undoes it), except those also linked from another question.
+A project can hold several research questions studied at the same time, such as the chapters of a thesis or the work packages of a contract. Each question has its own tree, stacked under the first, and the progress, comments, research story and History cover all of them. A first-level hypothesis can be moved to another question (**Follows from** in its panel), and a hypothesis can follow from results under another question. Removing a question removes its hypotheses (⌘Z undoes it), except those also linked from another question.
 
 ### Colours
 
@@ -187,7 +203,7 @@ The confidence is how likely you think the hypothesis is before testing it. It i
 
 ### Working with a supervisor or co-authors
 
-Comments are stored in the plan file, so they travel with it: share the file (by email, a shared drive, git), and each person comments under their own name. Mark a comment **Resolve** once it is dealt with. The plan panel lists the open comments on all hypotheses.
+Comments are stored in the project file, so they travel with it: share the file (by email, a shared drive, git), and each person comments under their own name. Mark a comment **Resolve** once it is dealt with. The project panel lists the open comments on all hypotheses.
 
 To share with someone who does not use Research Tree, use **Share page** (see [Saving and sharing](#saving-and-sharing)). If the file is changed outside the app while you have it open, for example by a co-author in a shared folder, the app says so and offers to reload it; it never overwrites their version without asking.
 
@@ -203,18 +219,19 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 ### Exporting the calendar
 
-The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it shows: in **Month**, the month on screen; in **Timeline**, the whole timeline (not just the part scrolled into view), with its rows, bars, milestones, the links and requirements between them, and the line for today. Items without dates are left out (the subtitle says how many). All three use the light colours and the tree's font, with the plan's title and a legend. **PPTX** gives one 16:9 slide drawn with editable shapes; a timeline is narrowed to fit the slide, and labels near its end go before their bar.
+The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it shows, without the studies and questions hidden with **Show**: in **Month**, the month on screen; in **Timeline**, the whole timeline (not just the part scrolled into view), with its rows, bars, milestones, the links and requirements between them, and the line for today. Items without dates are left out (the subtitle says how many). All three use the light colours and the tree's font, with the project's title and a legend. **PPTX** gives one 16:9 slide drawn with editable shapes; a timeline is narrowed to fit the slide, and labels near its end go before their bar.
 
 ## File format
 
-A plan is one JSON file (`"format": "research-tree"`, `"version": 5`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 4 open without changes (the one `question` of versions 1 and 2 becomes the first of `questions`). Version 5 added `final`; Research Tree 0.6 and earlier cannot open it. A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
+A project is one JSON file (`"format": "research-tree"`, `"version": 6`), UTF-8, with the hypotheses in the order they were created so that changes read well in a diff. Plots are stored in the file, once each, under `assets`. Files from versions 1 to 5 open without changes (the one `question` of versions 1 and 2 becomes the first of `questions`). Version 5 added `final`, and version 6 `studies`, the `study` of a question and the `about` of an event; Research Tree 0.6.1 and earlier cannot open version 6. A shared page carries the same JSON in `<script type="application/json" id="research-tree-plan">`.
 
 ```jsonc
 {
   "format": "research-tree",
-  "version": 5,
+  "version": 6,
   "title": "…",
-  "questions": [ { "id": "q1", "text": "…" }, { "id": "q-k3x0", "text": "…" } ],  // studied in parallel
+  "studies": [ { "id": "s-a1b2", "kind": "study | paper", "title": "…" } ],   // optional: may be empty
+  "questions": [ { "id": "q1", "text": "…", "study": "s-a1b2" }, { "id": "q-k3x0", "text": "…", "study": null } ],  // studied in parallel, in the order of their studies
   "context": "…",
   "font": "serif",          // the tree's font: serif, sans, rounded or mono
   "direction": "lr",        // which way the tree grows: lr, tb, rl or bt
@@ -222,10 +239,11 @@ A plan is one JSON file (`"format": "research-tree"`, `"version": 5`), UTF-8, wi
   "seq": 6,                 // creation counter, used for ordering
   "comments": [ { "id": "…", "author": "…", "at": "…", "text": "…", "resolved": false } ],  // on the whole plan
   "snapshots": [ { "id": "…", "name": "Thesis proposal", "at": "…",
-                   "data": { "title": "…", "questions": [ … ], "context": "…", "nodes": { … } } } ],
+                   "data": { "title": "…", "studies": [ … ], "questions": [ … ], "context": "…", "nodes": { … } } } ],
   "events": [ { "id": "e-k3x1", "kind": "task | writing | presentation | meeting | deadline | other",
                 "title": "…", "start": "2026-10-01", "end": "2026-10-03",   // YYYY-MM-DD, or ""
                 "done": false, "milestone": false, "notes": "…",
+                "about": null,             // a study's or a question's id, or null for the whole project
                 "requires": [ … ] } ],   // as for a hypothesis
   "nodes": {
     "h3-k2x9": {

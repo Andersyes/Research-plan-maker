@@ -14,9 +14,9 @@
   const T = window.__TAURI__ && window.__TAURI__.dialog && window.__TAURI__.fs ? window.__TAURI__ : null;
   const hasFS = !T && typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
   const canWriteBack = !!T || hasFS;
-  const TYPES = [{ description: 'Research plan', accept: { 'application/json': ['.json'], 'text/html': ['.html', '.htm'] } }];
-  const SAVE_TYPES = [{ description: 'Research plan', accept: { 'application/json': ['.json'] } }];
-  const FILTERS = [{ name: 'Research plan', extensions: ['json', 'html', 'htm'] }];
+  const TYPES = [{ description: 'Research Tree project', accept: { 'application/json': ['.json'], 'text/html': ['.html', '.htm'] } }];
+  const SAVE_TYPES = [{ description: 'Research Tree project', accept: { 'application/json': ['.json'] } }];
+  const FILTERS = [{ name: 'Research Tree project', extensions: ['json', 'html', 'htm'] }];
   const aborted = (e) => e && e.name === 'AbortError';
   const baseName = (p) => String(p).split(/[\\/]/).pop();
   const LAST_PATH = 'research-tree:last-path';
@@ -140,7 +140,7 @@
       try { await w.write(text); await w.close(); }
       catch (e) { try { await w.abort(); } catch (x) { /* already closed */ } throw e; }
       const back = await (await file.handle.getFile()).text();
-      if (back !== text) throw new Error('the saved file does not match the plan (is the disk full?)');
+      if (back !== text) throw new Error('the saved file does not match the project (is the disk full?)');
     }
     file.lastModified = await lastModified(file);
     if (file.lastModified === 'missing') file.lastModified = null;
@@ -163,7 +163,7 @@
   async function saveAs(text, suggestedName) {
     const name = planName(suggestedName || 'research-plan.research.json');
     if (T) {
-      const p = await T.dialog.save({ defaultPath: name, filters: [{ name: 'Research plan', extensions: ['json'] }] });
+      const p = await T.dialog.save({ defaultPath: name, filters: [{ name: 'Research Tree project', extensions: ['json'] }] });
       if (!p) return null;
       return writeTo({ name: baseName(p), handle: p }, text);
     }
@@ -201,7 +201,7 @@
    * well by email, chat, shared drives and every operating system. */
   function slug(s) {
     return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'research-plan';
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'research-project';
   }
 
   RT.files = {
