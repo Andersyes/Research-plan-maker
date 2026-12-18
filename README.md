@@ -101,6 +101,7 @@ npm run desktop
 | Study several research questions at once | **Add a parallel research question**, under the last tree or in the project panel. Each question has its own tree |
 | Group questions into a study or a paper | **+ Study** or **+ Paper** in the project panel (click the background of the tree). The first one takes the questions already there. See [Studies and papers](#studies-and-papers) |
 | Move a question to another study or paper | **Part of**, under the question in the project panel |
+| Change how the app looks | **Theme** at the top: the normal look, or one of five themes. See [Themes](#themes) |
 | Change the tree's font | The font menu at the bottom left of the tree: serif (the default), sans serif, rounded or monospace. Saved with the plan and used in exports |
 | Turn the tree | The direction menu next to the font: left to right (the default), top to bottom, right to left or bottom to top. Saved with the plan and used in exports |
 | Make the side panel's text larger or smaller | **A−** / **A+** at the top of the panel (click the percentage for 100 %) |
@@ -145,6 +146,18 @@ IDs follow the path through the tree, so you can tell where a hypothesis sits fr
 - With several research questions, each is numbered from H1, and the hypotheses of the second question and after carry its number: `Q2·H1`, `Q2·H1.2`, `Q2·T1.2`. The first question's hypotheses stay `H1`, `H1.2`.
 
 IDs are computed, not stored, so they stay right when you add or delete hypotheses. A hypothesis with several parents is numbered from its first one (its main parent); the others are listed on the card ("also after H2 ✗").
+
+### Themes
+
+**Theme**, at the top, changes how the app, the tree, the calendar and the exports look. **Classic**, the normal look, is the default, light or dark like your computer. The five others are optional, and nothing in the project changes with them:
+
+- **Sea chart**: the question is land and each level of hypotheses is deeper water. Results are buoys (green, red, yellow); the path taken is a ship's track.
+- **Transit map**: hypotheses are stations, levels are zones, and a line takes the colour of the result that opened it. What is not tested yet is under construction.
+- **Cyanotype**: a botanical sun print. The path taken is in leaf. The text is dark blue on paper, with the results tinted by hand.
+- **Patch bay**: hypotheses are synthesiser modules, patched with cables from the socket of each outcome. A lamp shows the status, a knob the confidence, and the timeline is a step sequencer.
+- **Two-ink print**: blue and pink posters, where every status has its own pattern, so you can read it without telling the colours apart.
+
+A theme has its own font for the tree; the font menu still lets you choose another. The fonts come from your computer, so a theme can look slightly different on another system. The choice is kept on this computer, not in the project file. The themes have one set of colours each: they do not follow the computer's dark mode. Their code is in `app/js/themes.js` and `app/css/themes.css`.
 
 ### Simple and Full
 
@@ -213,13 +226,13 @@ A snapshot keeps the plan as it is now: hypotheses, tests, predictions, confiden
 
 ### Exporting the tree
 
-**PPTX** gives one 16:9 PowerPoint slide drawn with editable shapes: each card is a box with its text, joined to its parent by a connector, so you can move cards, edit text or restyle them in PowerPoint, Keynote or Google Slides. The tree is scaled to fit the slide; a large tree gets small, so for a long thesis plan you may want to hide branches (**−**) before exporting.
+**PPTX** gives one 16:9 PowerPoint slide drawn with editable shapes: each card is a box with its text, joined to its parent by a connector, so you can move cards, edit text or restyle them in PowerPoint, Keynote or Google Slides. The tree is scaled to fit the slide; a large tree gets small, so for a long thesis plan you may want to hide branches (**−**) before exporting. With a theme, the slide has its colours, font and links; its drawings (buoys, leaves, patterns…) are only in the SVG and PNG.
 
-**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. Cards show their dates, ◆ milestones and requirements; the plots are in the research story and the shared page. All three use the light colours, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
+**SVG** gives an image you can resize without losing quality, for slides or editing (Inkscape, Illustrator). **PNG** gives a high-resolution picture. Cards show their dates, ◆ milestones and requirements; the plots are in the research story and the shared page. All three use the light colours or the [theme](#themes) chosen, the tree's font and its direction, leave out the empty-branch placeholders, and show the title, the research questions and a legend.
 
 ### Exporting the calendar
 
-The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it shows, without the studies and questions hidden with **Show**: in **Month**, the month on screen; in **Timeline**, the whole timeline (not just the part scrolled into view), with its rows, bars, milestones, the links and requirements between them, and the line for today. Items without dates are left out (the subtitle says how many). All three use the light colours and the tree's font, with the project's title and a legend. **PPTX** gives one 16:9 slide drawn with editable shapes; a timeline is narrowed to fit the slide, and labels near its end go before their bar.
+The **SVG**, **PNG** and **PPTX** buttons in the Calendar tab export what it shows, without the studies and questions hidden with **Show**: in **Month**, the month on screen; in **Timeline**, the whole timeline (not just the part scrolled into view), with its rows, bars, milestones, the links and requirements between them, and the line for today. Items without dates are left out (the subtitle says how many). All three use the light colours or the theme's, and the tree's font, with the project's title and a legend. **PPTX** gives one 16:9 slide drawn with editable shapes; a timeline is narrowed to fit the slide, and labels near its end go before their bar.
 
 ## File format
 
@@ -290,6 +303,7 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | --- | --- |
 | `app/index.html` | The page |
 | `app/css/style.css` | Styles, light and dark, print |
+| `app/css/themes.css`, `app/js/themes.js` | The optional themes: their colours, and the drawings shared by the tree and its exports |
 | `app/js/model.js` | Data model: IDs, outcomes, parents and links, final conclusions, requirements, events, plots, copy and paste, path state, comments, snapshots and comparison, loading and repairing files |
 | `app/js/tree.js` | Tree view: layout, edges, pan and zoom |
 | `app/js/panel.js` | Side panel editor, its text size and width |

@@ -20,6 +20,9 @@
   const simple = () => !!(RT.mode && RT.mode.simple);
   const BRANCH_TEXT = { supported: 'If supported', refuted: 'If refuted', inconclusive: 'If inconclusive' };
   const SVG = 'http://www.w3.org/2000/svg';
+  const look = () => RT.theme.on();   // the theme's drawing functions, or null for the normal look (themes.js)
+  /* A theme may ask for more room: along the flow, and between cards side by side. */
+  const more = (k) => { const t = look(); return (t && t.gap[k]) || 0; };
 
   const state = { x: 24, y: 8, k: 1, showStubs: true, items: [], bounds: null, justPanned: false };
   const el = {};
@@ -27,15 +30,18 @@
 
   function init(handlers) {
     h = handlers;
-    for (const id of ['canvas', 'world', 'edges', 'levels', 'cards', 'zoomPct']) el[id] = document.getElementById(id);
+    for (const id of ['canvas', 'world', 'edges', 'levels', 'cards', 'zoomPct', 'backdrop', 'over']) el[id] = document.getElementById(id);
     document.getElementById('zoomIn').onclick = () => zoomCenter(state.k * 1.2);
     document.getElementById('zoomOut').onclick = () => zoomCenter(state.k / 1.2);
     document.getElementById('zoomFit').onclick = fit;
     const stubs = document.getElementById('showStubs');
     stubs.onchange = () => { state.showStubs = stubs.checked; render(); };
     el.font = document.getElementById('treeFont');
-    el.font.innerHTML = RT.model.FONTS.map((f) => `<option value="${f}">${RT.model.FONT_STACK[f].label}</option>`).join('');
-    el.font.onchange = () => { h.getPlan().font = el.font.value; h.change(); };
+    el.font.onchange = () => {
+      if (el.font.value === 'theme') { RT.theme.useOwnFont(false); render(); return; }
+      RT.theme.useOwnFont(RT.theme.themed());
+      h.getPlan().font = el.font.value; h.change();
+    };
     el.dir = document.getElementById('treeDir');
     el.dir.innerHTML = RT.model.DIRECTIONS.map((d) => `<option value="${d}">${RT.model.DIRECTION_LABEL[d]}</option>`).join('');
     el.dir.onchange = () => { h.getPlan().direction = el.dir.value; h.change(); };
@@ -246,7 +252,7 @@
     it.children.forEach((c, i) => { v += across(c, v) + (i < it.children.length - 1 ? (it.gap != null ? it.gap : it.gapAll) : 0); });
     const total = v - start;
     const first = it.children[0], last = it.children[it.children.length - 1];
-    it.v = (first.v + first.cs / 2 + last.v + last.cs / 2) / 2 - it.cs / 2;
+    it.v = (first.v + first.pv + last.v + last.pv) / 2 - it.pv;   // pv: where the links meet the card
     if (it.v < start) { const d = start - it.v; it.children.forEach((c) => shift(c, d)); it.v = start; return Math.max(total + d, it.cs); }
     return Math.max(total, it.v + it.cs - start);
   }
@@ -258,17 +264,19 @@
   function place(root, items, dir, extra) {
     dir = dir || 'lr'; extra = extra || 0;
     const vert = vertical(dir), rev = dir === 'rl' || dir === 'bt';
-    const gap = simple() ? (vert ? GAP_SIDE_SIMPLE : GAP_Y_SIMPLE) : (vert ? GAP_SIDE : GAP_Y);
+    const gap = (simple() ? (vert ? GAP_SIDE_SIMPLE : GAP_Y_SIMPLE) : (vert ? GAP_SIDE : GAP_Y)) + more('side');
+    const gapFlow = (vert ? GAP_ROW : GAP_X) + more('flow'), gapConc = (vert ? GAP_C_ROW : GAP_C) + more('concl'), t = look();
     const up = items.some((it) => it.depth === -1) ? 1 : 0;   // studies and papers: one more band, before the questions
     for (const it of items) {
       const w = it.w || CARD_W;
       it.us = vert ? it.h : w;        // size along the flow
       it.cs = vert ? w : it.h;        // size across it
+      it.pv = t && t.port ? t.port(it, vert) : it.cs / 2;   // the middle, unless the theme says
       it.gapAll = gap;
       it.slot = 2 * (it.depth + up) + (it.kind === 'concl' ? 1 : 0); // its band: levels even, conclusion boxes odd
       if (it.between) it.gap = vert ? GAP_Q_SIDE : GAP_Q;            // between the questions of a study
     }
-    root.cs = 0; root.gapAll = gap; root.gap = vert ? GAP_Q_SIDE : GAP_Q;
+    root.cs = 0; root.pv = 0; root.gapAll = gap; root.gap = vert ? GAP_Q_SIDE : GAP_Q;
     across(root, 0);
     // bands: each level as deep as its deepest card, and a band for the
     // conclusion boxes after a level when it has any
@@ -279,7 +287,7 @@
     for (let sl = 0; sl < slotSize.length; sl++) {
       if (slotSize[sl] == null) continue;
       U[sl] = u;
-      lastGap = slotSize[sl + 1] != null && sl % 2 === 0 ? (vert ? GAP_C_ROW : GAP_C) : (vert ? GAP_ROW : GAP_X);
+      lastGap = slotSize[sl + 1] != null && sl % 2 === 0 ? gapConc : gapFlow;
       u += slotSize[sl] + lastGap;
     }
     let vEnd = 0;
@@ -293,7 +301,7 @@
     let uLast = Math.max(0, u - lastGap), recap = null;
     const recaps = items.filter((it) => it.kind === 'recap');
     if (recaps.length) {
-      const ur = uLast + (vert ? GAP_ROW : GAP_X) + BRACKET;
+      const ur = uLast + gapFlow + BRACKET;
       let end = -Infinity, us = 0;
       for (const rc of recaps) {
         let a = Infinity, b = -Infinity;
@@ -330,15 +338,19 @@
     for (let sl = 2 * up; sl < slotSize.length; sl += 2) bands.push(Object.assign({ depth: sl / 2 - up }, bandAt(sl)));
     const w = vert ? ox + vEnd + PAD : ox + uEnd + PAD;
     const h = vert ? oy + uEnd + PAD : oy + vEnd + PAD;
-    return { w, h, dir, bands, pt, studies: up ? bandAt(0) : null, recap: recap && box(recap.u, 0, recap.us, vEnd) };
+    // the bands along the flow and the way back from page to flow coordinates, for a theme's backdrop
+    const inv = (x, y) => { const a = vert ? y - oy : x - ox; return [rev ? uEnd - a : a, vert ? x - ox : y - oy]; };
+    const flow = { studies: up ? { u: U[0] || 0 } : null, bands: bands.map((b) => ({ u: U[2 * (b.depth + up)] || 0 })), recap: recap && { u: recap.u - BRACKET } };
+    return { w, h, dir, bands, pt, inv, flow, gap: gapFlow, gapConc, studies: up ? bandAt(0) : null, recap: recap && box(recap.u, 0, recap.us, vEnd) };
   }
 
   function render() {
     const plan = h.getPlan(), sel = h.getSelection();
     const idx = RT.model.index(plan);
-    const font = RT.model.fontOf(plan);
+    const T = look(), font = RT.theme.fontOf(plan);
     el.world.style.setProperty('--tree-font', font.css);
-    el.font.value = plan.font in RT.model.FONT_STACK ? plan.font : 'serif';
+    el.font.innerHTML = (T ? '<option value="theme">Theme’s font</option>' : '') + RT.model.FONTS.map((f) => `<option value="${f}">${RT.model.FONT_STACK[f].label}</option>`).join('');
+    el.font.value = T && !RT.theme.ownFont() ? 'theme' : plan.font in RT.model.FONT_STACK ? plan.font : 'serif';
     const dir = RT.model.directionOf(plan);
     el.dir.value = dir;
     el.canvas.dataset.dir = dir;
@@ -346,18 +358,53 @@
     const memo = {};
     el.cards.textContent = '';
     const frag = document.createDocumentFragment();
-    for (const it of items) { it.el = makeEl(it, plan, idx, sel, memo); frag.appendChild(it.el); }
+    for (const it of items) { it.el = makeEl(it, plan, idx, sel, memo); if (T) dress(T, it, plan, memo, vertical(dir)); frag.appendChild(it.el); }
     el.cards.appendChild(frag);
     for (const it of items) it.h = it.el.offsetHeight;
+    if (T) for (const it of items) if (it.kind !== 'stub') it.el.insertAdjacentHTML('beforeend', `<svg class="skin" width="${it.w || CARD_W}" height="${it.h}" aria-hidden="true">${skinOf(T, it, plan, memo, dir)}</svg>`);
     const size = place(root, items, dir);
     const { w, h: hh } = size;
     for (const it of items) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; }
-    drawEdges(el.edges, plan, items, size);
+    for (const s of [el.edges, el.over, el.backdrop]) { s.textContent = ''; s.setAttribute('width', w); s.setAttribute('height', hh); }
+    if (T) el.backdrop.innerHTML = T.backdrop(size, items, { x0: -FAR, y0: -FAR, x1: w + FAR, y1: hh + FAR });
+    drawEdges(T && T.over ? el.over : el.edges, plan, items, size);
     drawLevels(plan, idx, items, size);
     state.items = items;
     state.bounds = { w, h: hh };
     if (state.dir && dir !== state.dir) fit(); // a new direction: show the whole tree again
     state.dir = dir;
+  }
+
+  /* ---------- themes ----------
+   * The key a card is drawn by: a status, an outcome, or how a final
+   * conclusion stands. Shared with the image and slide exports. */
+  const FAR = 3000;   // how far past the tree its backdrop goes on screen
+  function skinKey(it, plan, memo) {
+    const n = it.node;
+    if (it.kind === 'node') return RT.model.visual(n);
+    if (it.kind === 'concl') return n.outcome || (n.status === 'abandoned' ? 'abandoned' : 'planned');
+    return it.kind === 'final' ? RT.model.pathState(plan, n, memo) : null;
+  }
+  function skinOf(T, it, plan, memo, dir) {
+    return T.skin(it.kind, skinKey(it, plan, memo), it.w || CARD_W, it.h, {
+      dir, hasIn: it.kind === 'question' && !!it.q.study, conf: it.kind === 'node' && !simple() ? it.node.confidence : null });
+  }
+  /* Room around a card's text, and the colours of its text, as the theme asks. */
+  function dress(T, it, plan, memo, vert) {
+    const st = it.el.style;
+    if (it.kind === 'stub') return;
+    const p = T.pad(it.kind, vert), key = skinKey(it, plan, memo), ink = (T.ink && T.ink(it.kind, key)) || {}, chip = (T.chip && T.chip(it.kind, key)) || {};
+    st.padding = `${p.t}px ${p.r}px ${p.b}px ${p.l}px`;
+    if (p.head) st.setProperty('--head-l', p.head + 'px');
+    if (T.minH && T.minH(it.kind, vert)) st.minHeight = T.minH(it.kind, vert) + 'px';
+    const id = it.el.querySelector('.hid');
+    if (id) id.style.fontSize = RT.theme.idSize(T, it.kind, id.textContent) + 'px';
+    if (vert && p.l > 20) it.el.classList.add('narrow');
+    if (ink.st) st.setProperty('--st', ink.st);
+    if (ink.head || ink.st) st.setProperty('--hd', ink.head || ink.st);
+    if (ink.ink) st.setProperty('--ink', ink.ink);
+    if (ink.soft) { st.setProperty('--ink-2', ink.soft); st.setProperty('--ink-3', ink.soft); }
+    for (const k of ['id', 'badge']) if (chip[k]) { it.el.classList.add('chip-' + k); st.setProperty(`--chip-${k}`, chip[k][0]); st.setProperty(`--chip-${k}-ink`, chip[k][1]); }
   }
 
   function svg(tag, attrs, parent) {
@@ -378,7 +425,7 @@
     const out = [];
     const byKey = {};
     for (const it of items) byKey[it.kind === 'concl' ? it.node.id : it.key] = it; // links leave from the conclusion box when there is one
-    const pt = size.pt;
+    const pt = size.pt, T = look(), vert = vertical(size.dir);
     const push = (segs, cls, from, to, dot, loop) => {
       const P = segs.map(([c, ...ps]) => [c, ...ps.map((p) => pt(p[0], p[1]))]);
       const d = P.map(([c, ...ps]) => c + ps.map((p) => `${+p[0].toFixed(1)},${+p[1].toFixed(1)}`).join(' ')).join(' ');
@@ -388,10 +435,22 @@
     // in flow coordinates: a card is left at u (its side facing its parent)
     // and leaves at u + us; v + cs/2 is its middle across the flow
     const curve = (u1, v1, u2, v2) => { const m = (u1 + u2) / 2; return [['M', [u1, v1]], ['C', [m, v1], [m, v2], [u2, v2]]]; };
+    // a theme's own way from a card to the next: {segs, dot}, through the gap between the bands (g0 to g1)
+    const main = (p, it, u1, v1, u2, v2, b, cls, icon) => {
+      const gap = it.kind === 'concl' ? size.gapConc : size.gap;
+      const q = T.route({ p, it, b, u1, v1, u2, v2, g0: Math.max(u1, u2 - gap), g1: u2, icon, vert });
+      push(q.segs, cls, p, it, q.dot && [q.dot[0], q.dot[1], icon], true);
+    };
     for (const it of items) {
       const p = it.parent;
       if (!p || p.kind === 'top') continue;
-      const u1 = p.u + p.us, v1 = p.v + p.cs / 2, u2 = it.u, v2 = it.v + it.cs / 2;
+      const u1 = p.u + p.us, v1 = p.v + p.pv, u2 = it.u, v2 = it.v + it.pv;
+      if (T && T.route) {
+        const root = p.kind === 'question' || p.kind === 'study', b = root ? null : it.kind === 'concl' ? p.node.outcome : it.kind === 'stub' ? it.branch : it.node.branch;
+        const cls = root ? 'e-root' + (it.kind === 'stub' ? ' e-stub' : '') : it.kind === 'concl' ? 'e-concl' + (b ? ' e-' + b : '') : `e-${b} e-${it.kind === 'stub' ? 'stub' : edgeState(p.node, b)}`;
+        main(p, it, u1, v1, u2, v2, b, cls, !root && it.kind !== 'concl' && it.kind !== 'stub' ? RT.model.ICON[b] : null);
+        continue;
+      }
       if (p.kind === 'question' || p.kind === 'study') { push(curve(u1, v1, u2, v2), 'e-root' + (it.kind === 'stub' ? ' e-stub' : ''), p, it); continue; }
       if (it.kind === 'concl') { push(curve(u1, v1, u2, v2), 'e-concl' + (p.node.outcome ? ' e-' + p.node.outcome : ''), p, it); continue; }
       const b = it.kind === 'stub' ? it.branch : it.node.branch;
@@ -408,7 +467,7 @@
         const p = byKey[l.from];
         if (!p) return;
         const step = it.cs > 100 ? 30 : 20;
-        const u1 = p.u + p.us, v1 = p.v + p.cs / 2, v2 = it.v + Math.min(it.cs - 12, it.cs / 2 + step * (i + 1));
+        const u1 = p.u + p.us, v1 = p.v + p.pv, v2 = it.v + Math.min(it.cs - 12, it.cs / 2 + step * (i + 1));
         const cls = `e-link e-${l.branch} e-${edgeState(p.node, l.branch)}`, icon = RT.model.ICON[l.branch];
         if (it.u >= u1) { // the usual case: the child sits in a later level; enter on its near side
           const u2 = it.u, bend = Math.max(50, (u2 - u1) / 2);
@@ -422,7 +481,7 @@
     // recaps: a bracket over the question's tree, then to the recap
     for (const it of items) {
       if (it.kind !== 'recap') continue;
-      const [a, b] = it.span, ub = it.u - BRACKET, m = (a + b) / 2, vr = it.v + it.cs / 2, k = Math.min(8, BRACKET / 2);
+      const [a, b] = it.span, ub = it.u - BRACKET, m = (a + b) / 2, vr = it.v + it.pv, k = Math.min(8, BRACKET / 2);
       push([['M', [ub - k, a]], ['L', [ub, a]], ['L', [ub, b]], ['L', [ub - k, b]]], 'e-recap', it, null, null, true);
       push([['M', [ub, m]], ['C', [ub + BRACKET / 2, m], [ub + BRACKET / 2, vr], [it.u, vr]]], 'e-recap', it, null, null, true);
     }
@@ -434,7 +493,7 @@
         if (!p || !plan.nodes[r.id]) return;
         const st = RT.model.reqState(plan, r);
         const step = it.cs > 100 ? 30 : 20;
-        const u1 = p.u + p.us, v1 = p.v + p.cs / 2, v2 = it.v + Math.max(12, it.cs / 2 - step * (i + 1)); // above the middle: links come in below
+        const u1 = p.u + p.us, v1 = p.v + p.pv, v2 = it.v + Math.max(12, it.cs / 2 - step * (i + 1)); // above the middle: links come in below
         const cls = `e-req e-req-${st}`, icon = r.need === 'done' ? 'T' : RT.model.ICON[r.need];
         if (it.u >= u1) {
           const u2 = it.u, bend = Math.max(50, (u2 - u1) / 2);
@@ -449,8 +508,8 @@
   }
 
   function drawEdges(s, plan, items, size) {
-    s.setAttribute('width', size.w); s.setAttribute('height', size.h);
-    s.textContent = '';
+    const T = look();
+    if (T) { s.innerHTML = edgeList(plan, items, size).map((e) => RT.theme.edge(T, e, simple())).join(''); return; }
     for (const e of edgeList(plan, items, size)) {
       svg('path', { d: e.d, class: 'edge ' + e.cls }, s);
       if (e.dot) {
@@ -584,7 +643,7 @@
       const l = lv[d] = lv[d] || { n: 0, t: 0 };
       l.n++; if (n.outcome || n.status === 'abandoned') l.t++;
     }
-    const v = vertical(size.dir);
+    const v = vertical(size.dir), T = look(), word = (T && T.levelWord) || 'Level';
     const at = (d) => {
       const b = d < 0 ? size.studies : size.bands[d];
       if (!v) return { x: b.x, y: b.y - (TOP - 14), w: CARD_W };
@@ -595,9 +654,9 @@
     if (size.bands.length) out.push(Object.assign(at(0), { text: plan.questions.length > 1 ? 'Questions' : 'Question', done: false, pct: null }));
     for (let d = 1; d < size.bands.length; d++) {
       const l = lv[d];
-      if (l && simple()) out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // no results in Simple
-      else if (l) out.push(Object.assign(at(d), { text: `Level ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
-      else out.push(Object.assign(at(d), { text: `Level ${d}`, done: false, pct: null }));   // final conclusions only
+      if (l && simple()) out.push(Object.assign(at(d), { text: `${word} ${d}`, done: false, pct: null }));   // no results in Simple
+      else if (l) out.push(Object.assign(at(d), { text: `${word} ${d} · ${l.t}/${l.n}`, done: l.t === l.n, pct: Math.round((l.t / l.n) * 100), n: l.n, t: l.t }));
+      else out.push(Object.assign(at(d), { text: `${word} ${d}`, done: false, pct: null }));   // final conclusions only
     }
     if (size.recap) {
       const b = size.recap;
@@ -607,5 +666,5 @@
     return out;
   }
 
-  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
+  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, skinKey, skinOf, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
 })(window.RT);

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Research Tree</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/themes.css">
 </head>
 <body>
   <header class="topbar">
@@ -28,6 +29,7 @@
       <div class="group">
         <button type="button" id="btnShare" title="Make one web page of the project that anyone can open in a browser; Research Tree opens it back">Share page</button>
         <button type="button" id="btnExample" title="Open an example project">Example</button>
+        <button type="button" id="btnTheme" aria-haspopup="dialog">Theme</button>
       </div>
       <div class="group">
         <button type="button" id="btnUndo" class="icon" title="Undo (⌘Z)" aria-label="Undo">↶</button>
@@ -50,9 +52,11 @@
     <section id="treeView" class="view">
       <div id="canvas" class="canvas">
         <div id="world" class="world">
+          <svg id="backdrop" class="edges" aria-hidden="true"></svg>
           <svg id="edges" class="edges" aria-hidden="true"></svg>
           <div id="levels"></div>
           <div id="cards"></div>
+          <svg id="over" class="edges" aria-hidden="true"></svg>
         </div>
         <div class="canvas-tools">
           <button type="button" id="zoomOut" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
@@ -146,6 +150,7 @@
 
   <script src="js/model.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/themes.js"></script>
   <script src="js/store.js"></script>
   <script src="js/files.js"></script>
   <script src="js/tree.js"></script>

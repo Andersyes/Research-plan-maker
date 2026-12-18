@@ -160,8 +160,8 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
   }
 
   function slide(plan) {
-    const X = RT.exporter, PAL = X.PAL;
-    const font = M.fontOf(plan).office, mono = 'Consolas';
+    const X = RT.exporter, PAL = X.PAL, T = RT.theme.on();
+    const font = RT.theme.fontOf(plan).office, mono = T ? font : 'Consolas';
     const { idx, items, size } = X.layout(plan, 0);
     const IN = 914400;
     const top = 1.05 * IN, bottom = SH - 0.5 * IN, left = 0.45 * IN, right = SW - 0.45 * IN;
@@ -172,6 +172,11 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     const memo = {};
     let nid = 2;
     const out = [];
+    if (T) {   // the theme's colours behind the tree, as plain bands
+      out.push(shape(nid++, 'Background', 0, 0, SW, SH, { fill: PAL.bg }));
+      const y0 = 1.02 * IN, y1 = SH - 0.46 * IN, box = { x0: -ox / s, y0: (y0 - oy) / s, x1: (SW - ox) / s, y1: (y1 - oy) / s };
+      for (const [[x, y, w, h], fill] of RT.theme.zonesOf(T, size, box)) if (w > 1 && h > 1) out.push(shape(nid++, 'Band', X0(x), Y0(y), px(w), px(h), { fill }));
+    }
 
     // title and question(s)
     const sub = plan.studies.length ? plan.studies.map((x) => `${M.studyLabel(plan, x.id)}: ${x.title.trim() || '…'}`).join('   ·   ')
@@ -186,7 +191,30 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     // level labels
     for (const l of RT.tree.levelList(plan, idx, items, size)) {
       out.push(shape(nid++, 'Level', X0(l.x), Y0(l.y + 2), px(l.w + 40), px(18), { textBox: true, wrap: false,
-        paras: para(run(l.text.toUpperCase(), { size: Math.max(6, pt(10.5)), bold: true, color: l.done ? PAL.supported : PAL.ink3, spc: 60 }), {}) }));
+        paras: para(run(T ? l.text : l.text.toUpperCase(), { size: Math.max(6, pt(T ? 12 : 10.5)), bold: true, color: l.done ? PAL.done : PAL.level, spc: T ? 0 : 60, font: T ? font : null }), {}) }));
+    }
+
+    /* Any card in a theme: one flat shape in its colours, its text, and its station on the transit map. */
+    function themed(it) {
+      const n = it.node, k = it.kind, key = RT.tree.skinKey(it, plan, memo), C = RT.theme.flatCard(T, k, key), c = it.c, P = it.pad, w = it.w || RT.tree.CARD_W, HO = X.hypOf(it), simple = X.simple();
+      const a = n && M.pathState(plan, n, memo) === 'off' ? 0.5 : 1, R = (t, o) => run(t, Object.assign({ font, alpha: a }, o));
+      const id = k === 'question' || k === 'recap' ? M.rqLabel(plan, it.q.id) : k === 'study' ? M.studyLabel(plan, it.study.id) : idx.tag(n.id, k === 'node' ? 'H' : 'C');
+      const badge = k === 'node' ? M.badge(n) + (n.confidence != null && !simple ? `   ${n.confidence}%` : '') : k === 'question' ? 'Research question' : k === 'study' ? X.studyBadge(plan, it.study).toLowerCase() : k === 'recap' ? `Recap   ${c.r.tested} of ${c.r.total} tested`
+        : k === 'final' ? `${M.FINAL_ICON} Final conclusion   ${M.FINAL_LABEL[key]}` : n.outcome ? `${M.ICON[n.outcome]} ${M.OUTCOME_LABEL[n.outcome]}` : 'Not concluded yet';
+      const ps = [para(R(id, { size: pt(13), bold: true, color: C.st }) + R('   ' + badge, { size: pt(11), bold: true, color: C.st }), { size: pt(13) })];
+      if (c.hyp.length) ps.push(para(R(c.hyp.join(' '), { size: pt(HO.size * 0.96), bold: true, color: C.ink, strike: key === 'abandoned' }), { before: pt(7), line: 94000, size: pt(HO.size) }));
+      if (c.text) { const fs = c.font ? parseFloat(c.font.split(' ')[1]) : 12; ps.push(para(R(c.text.join(' '), { size: pt(fs), bold: !!c.font, italic: c.empty, color: c.empty ? C.soft : C.ink }), { before: pt(8), size: pt(fs) })); }
+      if (k === 'recap') {
+        if (c.empty) ps.push(para(R(c.empty.join(' '), { size: pt(12), italic: true, color: C.soft }), { before: pt(8), size: pt(12) }));
+        const row = (x, i, color, icon, bold) => ps.push(para(R(`${x.tag} ${icon} `, { size: pt(11.5), bold: true, color }) + R(x.lines.join(' '), { size: pt(12), bold, italic: x.empty, color: x.empty ? C.soft : C.ink }), { before: pt(i ? 5 : 8), size: pt(12) }));
+        c.answers.forEach((x, i) => row(x, i, PAL.accent, M.FINAL_ICON, true));
+        c.rows.forEach((x, i) => row(x, i, PAL[x.n.outcome], M.ICON[x.n.outcome], false));
+      } else for (const x of c.rows) ps.push(para(R(x.tag ? x.tag + ' ' : '', { size: pt(11), bold: true, color: /(^|·)C/.test(x.tag) ? C.st : PAL.ink3 }) + R(x.lines.join(' '), { size: pt(11.5), color: x.color }), { before: pt(3), size: pt(12) }));
+      const o = shape(ids.get(it), id, X0(it.x), Y0(it.y), px(w), px(it.h), { geom: 'rect', fill: C.fill, fillAlpha: a, line: C.line, lineAlpha: a, lineW: Math.max(9525, 1.5 * s),
+        inset: [px(10 + P.l), px(6 + P.t), px(6 + P.r), px(3)], paras: ps.join('') });
+      if (!T.bare || (k !== 'node' && k !== 'question')) return o;
+      const r = k === 'question' ? 14 : 10, q = { lr: [18, 20], rl: [w - 18, 20], tb: [20, 18], bt: [20, it.h - 18] }[size.dir];
+      return o + shape(nid++, 'Station', X0(it.x + q[0] - r), Y0(it.y + q[1] - r), px(2 * r), px(2 * r), { geom: 'ellipse', fill: n && n.outcome ? PAL[n.outcome] : '#ffffff', line: n && key === 'planned' ? PAL.planned : PAL.ink, lineW: 4 * s });
     }
 
     // card ids first: connectors refer to them (drawing order is the order in the file)
@@ -199,24 +227,28 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     const sites = { lr: [3, 1], rl: [1, 3], tb: [2, 0], bt: [0, 2] }[size.dir];
     const dots = [];
     const at = (p) => [X0(p[0]), Y0(p[1])];
+    const lines = [];
     for (const e of RT.tree.edgeList(plan, items, size)) {
-      const st = X.edgeStyle(e.cls);
+      const st = X.edgeStyle(e.cls), out = lines;
+      if (T) st.sw *= Math.min(1.3, s / 9525);   // a theme's thick lines shrink with the tree
       if (e.loop) out.push(freeform(nid++, e.segs.map(([c, ...ps]) => [c, ...ps.map(at)]), st));
       else {
         const a = at(e.segs[0][1]), lastSeg = e.segs[e.segs.length - 1], b = at(lastSeg[lastSeg.length - 1]);
         out.push(connector(nid++, ids.get(e.from), e.to ? ids.get(e.to) : 0, a[0], a[1], b[0], b[1], st, vert, sites));
       }
-      if (e.dot) dots.push({ x: e.dot.x, y: e.dot.y, icon: e.dot.icon, st });
+      if (e.dot) dots.push({ x: e.dot.x, y: e.dot.y, icon: e.dot.icon, st: T ? Object.assign({}, st, { color: PAL[RT.theme.linkOf(e.cls).b] || PAL.req }) : st });
     }
     for (const d of dots) {
-      const r = X.dotR();
-      out.push(shape(nid++, 'Outcome', X0(d.x - r), Y0(d.y - r), px(2 * r), px(2 * r), { geom: 'ellipse', fill: PAL.bg, line: d.st.color, lineAlpha: Math.max(d.st.op, 0.5), lineW: 1.4 * s, anchor: 'ctr', wrap: false,
+      const r = X.dotR(), out = lines;
+      out.push(shape(nid++, 'Outcome', X0(d.x - r), Y0(d.y - r), px(2 * r), px(2 * r), { geom: 'ellipse', fill: PAL.surface, line: d.st.color, lineAlpha: Math.max(d.st.op, 0.5), lineW: 1.4 * s, anchor: 'ctr', wrap: false,
         paras: para(run(d.icon, { size: Math.max(5, pt(9.5)), bold: true, color: d.st.color, alpha: Math.max(d.st.op, 0.5) }), { align: 'ctr' }) }));
     }
 
-    // cards
+    // cards (a theme's cables go over them)
+    if (!(T && T.over)) out.push(...lines);
     const H = X.HEAD, PADX = X.PAD_X;
     items.forEach((it) => {
+      if (T) { out.push(themed(it)); return; }
       if (it.kind === 'concl') {   // a conclusion box: outlined in its outcome's colour
         const n = it.node, k = n.outcome || (n.status === 'abandoned' ? 'abandoned' : 'planned'), st = PAL[k];
         const a = M.pathState(plan, n, memo) === 'off' ? 0.5 : 1, CW = RT.tree.CONC_W;
@@ -296,6 +328,8 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
       }));
     });
 
+    if (T && T.over) out.push(...lines);
+
     // legend
     const keys = ['planned', 'running', 'supported', 'refuted', 'inconclusive', 'abandoned'];
     const legend = keys.map((k) => run('■ ', { size: 10, color: PAL[k] }) + run(k[0].toUpperCase() + k.slice(1) + '     ', { size: 10, color: PAL.ink2, font })).join('');
@@ -307,7 +341,7 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
   }
 
   function pptx(plan) {
-    return zip(pkg(slide(plan), plan.title.trim() || 'Research project', M.fontOf(plan).office));
+    return zip(pkg(slide(plan), plan.title.trim() || 'Research project', RT.theme.fontOf(plan).office));
   }
 
   // the pieces, for the calendar's slide (calexport.js)

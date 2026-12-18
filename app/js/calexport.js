@@ -1,5 +1,6 @@
 /* Research Tree — the calendar as an image or a slide, as it is on screen:
- * the month shown, or the whole timeline at its scale, in the light colours.
+ * the month shown, or the whole timeline at its scale, in the light colours
+ * or the theme's.
  * It is drawn once as a list of shapes (boxes, text, lines, diamonds) and
  * then written out as SVG (and PNG from it) or as one PowerPoint slide with
  * editable shapes. Items without dates are left out. */
@@ -8,23 +9,22 @@
 
   const M = RT.model;
   const esc = (s) => RT.util.esc(s);
-  const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
-  const ACCENT = '#3b5bdb', LINE2 = '#e8e4db';
+  const CODE = 'Menlo, Consolas, "DejaVu Sans Mono", monospace';
   const MARGIN = 40, TITLE_H = 84, LEGEND_H = 44;
   // timeline
   const LABEL_W = 300, ROW = 28, HEAD = 46;
   // month
   const CELL_W = 150, DAY_HEAD = 24, LANE = 22;
 
-  let PAL, FONT;
+  let PAL, FONT, MONO = CODE;
   /* an event's colour is its kind's, as the user chose it (RT.calendar keeps them) */
   const KIND = (kc) => RT.calendar.kindColor(kc.replace(/^k-/, ''));
   const colorOf = (x) => (x.kind === 'hyp' ? PAL[x.color] : KIND(x.color));
   const onOf = (x) => (x.kind === 'hyp' ? '#ffffff' : RT.calendar.onColor(colorOf(x)));
-  /* c mixed with white: k of c (as the app's light bars) */
+  /* c mixed with the ground: k of c (as the app's light bars) */
   function tint(c, k) {
-    const n = parseInt(c.slice(1), 16), ch = (v) => Math.round(v * k + 255 * (1 - k));
-    return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => ch(v).toString(16).padStart(2, '0')).join('');
+    const ch = (i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k + parseInt(PAL.surface.slice(i, i + 2), 16) * (1 - k));
+    return '#' + [1, 3, 5].map((i) => ch(i).toString(16).padStart(2, '0')).join('');
   }
   /* text cut to a width, with … (PowerPoint's fonts run wider: it asks for less) */
   function fit(text, font, w) {
@@ -75,7 +75,7 @@
       }
     } else if (info.scale === 'week') {
       for (let d = a; d <= b; d = D.addDays(d, 7)) {
-        s.push({ t: 'path', pts: [[X(d), 24], [X(d), H]], color: LINE2, sw: 1 });
+        s.push({ t: 'path', pts: [[X(d), 24], [X(d), H]], color: PAL.line2, sw: 1 });
         if (7 * px >= 16) s.push({ t: 'text', x: X(d) + 3, y: 24, w: 7 * px - 3, h: 20, text: String(Number(d.slice(8))), size: 10, color: PAL.ink3 });
       }
     }
@@ -94,7 +94,7 @@
         s.push({ t: 'text', x, y: r.y, w: LABEL_W + Math.min(W, 600) - 10 - x, h: ROW, text: r.text, fit: true, size: st ? 12.5 : 11.5, bold: true, color: st ? PAL.ink : PAL.ink2 });
         continue;
       }
-      s.push({ t: 'path', pts: [[0, r.y + ROW], [FW, r.y + ROW]], color: LINE2, sw: 0.8 });
+      s.push({ t: 'path', pts: [[0, r.y + ROW], [FW, r.y + ROW]], color: PAL.line2, sw: 0.8 });
       const c = colorOf(r), ind = 10 + RT.calendar.indent(plan, r);
       const tag = r.kind === 'hyp' ? r.tag : r.tag.toUpperCase();
       const tf = r.kind === 'hyp' ? `700 11.5px ${MONO}` : `700 10px ${FONT}`;
@@ -146,12 +146,12 @@
         else { const w = Math.min(300, r.x0 - LABEL_W - 8); s.push({ t: 'text', x: r.x0 - 4 - w, y: r.y, w, h: ROW, text: label, fit: true, size: 11, color: PAL.ink2, align: 'r' }); }
       };
       if (r.milestone && r.span[0] === r.span[1]) {
-        s.push({ t: 'diamond', cx: r.bx + r.w / 2, cy: r.y + ROW / 2, r: 7, fill: r.done ? c : '#ffffff', stroke: c });
+        s.push({ t: 'diamond', cx: r.bx + r.w / 2, cy: r.y + ROW / 2, r: 7, fill: r.done ? c : PAL.surface, stroke: c });
         after(r.x1 + 4);
         continue;
       }
       s.push({ t: 'rect', x: r.bx, y, w: r.w, h: 18, rx: 5, fill: r.done ? c : tint(c, 0.18), stroke: r.late ? PAL.refuted : c, sw: r.late ? 1.5 : 1 });
-      if (r.milestone) s.push({ t: 'diamond', cx: r.bx + r.w, cy: r.y + ROW / 2, r: 7, fill: r.done ? c : '#ffffff', stroke: c });
+      if (r.milestone) s.push({ t: 'diamond', cx: r.bx + r.w, cy: r.y + ROW / 2, r: 7, fill: r.done ? c : PAL.surface, stroke: c });
       if (r.w > 60) s.push({ t: 'text', x: r.bx + 6, y, w: r.w - 12 - (r.milestone ? 8 : 0), h: 18, text: label, fit: true, size: 11.5, color: r.done ? onOf(r) : PAL.ink });
       else after(r.x1 + 4);
     }
@@ -160,7 +160,7 @@
     if (t >= a && t <= b) {
       const tx = X(t) + px / 2;
       s.push({ t: 'path', pts: [[tx, 22], [tx, H]], color: PAL.refuted, sw: 2 });
-      s.push({ t: 'rect', x: tx + 3, y: 24, w: 38, h: 16, rx: 3, fill: '#ffffff' });
+      s.push({ t: 'rect', x: tx + 3, y: 24, w: 38, h: 16, rx: 3, fill: PAL.bg });
       s.push({ t: 'text', x: tx + 6, y: 24, w: 36, h: 16, text: 'Today', size: 10, bold: true, color: PAL.refuted });
     }
     const left = list.length - dated.length;
@@ -190,8 +190,8 @@
       const RH = 24 + Math.max(lanes.length, 1) * LANE + 14;
       for (let k = 0; k < 7; k++) {
         const d = D.addDays(ws, k), out = d.slice(0, 7) !== m0.slice(0, 7);
-        s.push({ t: 'rect', x: k * CELL_W, y, w: CELL_W, h: RH, fill: k > 4 ? tint(PAL.surface2, 0.6) : '#ffffff', stroke: LINE2, sw: 1 });
-        if (d === t) s.push({ t: 'rect', x: k * CELL_W + 4, y: y + 4, w: 24, h: 17, rx: 8.5, fill: ACCENT });
+        s.push({ t: 'rect', x: k * CELL_W, y, w: CELL_W, h: RH, fill: k > 4 ? tint(PAL.surface2, 0.6) : PAL.surface, stroke: PAL.line2, sw: 1 });
+        if (d === t) s.push({ t: 'rect', x: k * CELL_W + 4, y: y + 4, w: 24, h: 17, rx: 8.5, fill: PAL.accent });
         s.push({ t: 'text', x: k * CELL_W + 4, y: y + 4, w: 24, h: 17, text: String(Number(d.slice(8))), size: 12, align: 'ctr', color: d === t ? '#ffffff' : out ? tint(PAL.ink2, 0.4) : PAL.ink2 });
       }
       for (const g of segs) {
@@ -208,7 +208,8 @@
 
   function draw(plan, aspect) {
     PAL = RT.exporter.PAL;
-    FONT = M.fontOf(plan).css;
+    FONT = RT.theme.fontOf(plan).css;
+    MONO = RT.theme.themed() ? FONT : CODE;
     const info = RT.calendar.view(), D = RT.calendar.days;
     const list = RT.calendar.shown(plan, M.index(plan)), only = RT.calendar.shownText(plan);   // what the calendar shows
     const body = info.view === 'month' ? month(plan, list, info, D) : timeline(plan, list, info, D, aspect);
@@ -277,13 +278,13 @@
     const IN = 914400;
     const top = 1.05 * IN, bottom = L.SH - 0.55 * IN, left = 0.45 * IN, right = L.SW - 0.45 * IN;
     const d = draw(plan, (right - left) / (bottom - top));
-    const font = M.fontOf(plan).office, mono = 'Consolas';
+    const font = RT.theme.fontOf(plan).office, mono = RT.theme.themed() ? font : 'Consolas';
     const k = Math.min((right - left) / d.w, (bottom - top) / d.h, 9525 * 1.3);   // EMU per pixel
     const ox = left + Math.max(0, (right - left - d.w * k) / 2), oy = top;
     const px = (v) => v * k, pt = (v) => Math.max(4, (v * k) / 12700 * 0.96);
     const X0 = (v) => ox + px(v), Y0 = (v) => oy + px(v);
     let nid = 2;
-    const out = [];
+    const out = RT.theme.themed() ? [shape(nid++, 'Background', 0, 0, L.SW, L.SH, { fill: PAL.bg })] : [];
     out.push(shape(nid++, 'Title', left, 0.32 * IN, right - left, 0.45 * IN, { textBox: true, wrap: true, fit: 'normAutofit',
       paras: para(run(plan.title.trim() || 'Untitled project', { size: 24, bold: true, color: PAL.ink, font }), { size: 24 }) }));
     out.push(shape(nid++, 'View', left, 0.72 * IN, right - left, 0.3 * IN, { textBox: true, fit: 'normAutofit',

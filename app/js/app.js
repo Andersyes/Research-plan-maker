@@ -626,6 +626,7 @@
     RT.story.init(handlers);
     RT.history.init(handlers);
     RT.calendar.init(handlers);
+    RT.theme.init(() => { RT.panel.render(); queueRender(); });
     modeButtons();
 
     $('btnNew').onclick = newPlan;

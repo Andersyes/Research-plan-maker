@@ -65,7 +65,7 @@ a { color: var(--accent); }
 </head>
 <body>
 <p class="note">Research project shared on ${esc(when)}. To edit it or add comments, open this file in Research Tree.</p>
-<figure class="tree"><div class="tree-scroll">${RT.exporter.svg(plan)}</div><figcaption>The research tree. Green: supported, red: refuted, amber: inconclusive, blue: running, grey: planned.</figcaption></figure>
+<figure class="tree"><div class="tree-scroll">${RT.exporter.svg(plan)}</div><figcaption>${RT.theme.themed() ? 'The research tree, with its key below it.' : 'The research tree. Green: supported, red: refuted, amber: inconclusive, blue: running, grey: planned.'}</figcaption></figure>
 <main class="story">
 ${RT.story.html(plan, { static: true })}
 </main>

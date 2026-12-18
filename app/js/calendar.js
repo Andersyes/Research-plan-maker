@@ -96,7 +96,7 @@
     return (1.05 / (L + 0.05)) >= 3 ? '#ffffff' : '#1f2328';
   }
   /* a kind's colour for the exports (light) */
-  const kindColor = (k) => custom[k] || KIND_LIGHT[k] || KIND_LIGHT.other;
+  const kindColor = (k) => { const t = RT.theme.kinds() || KIND_LIGHT; return custom[k] || t[k] || t.other; };
   function applyColors() {
     const st = document.documentElement.style;
     for (const k of Object.keys(KIND_LIGHT)) {
@@ -324,7 +324,7 @@
 
   const barLabel = (x) => `${x.milestone ? '◆ ' : ''}${x.kind === 'hyp' ? `<b>${esc(x.tag)}</b> ` : ''}${esc(x.title)}`;
   const barTitle = (x) => `${x.kind === 'hyp' ? x.tag + ' — ' : x.tag + ': '}${x.title}${x.span ? `\n${fmt(x.span[0], { day: 'numeric', month: 'short', year: 'numeric' })}${x.span[1] !== x.span[0] ? ' → ' + fmt(x.span[1], { day: 'numeric', month: 'short', year: 'numeric' }) : ''}` : ''}${x.done ? '\nDone' : x.late ? '\nLate: past its end date and not done' : ''}`;
-  const barCls = (x, sel) => `${x.kind} ${x.done ? 'done' : ''} ${x.late ? 'late' : ''} ${x.milestone ? 'ms' : ''} ${sel === x.id ? 'sel' : ''}`;
+  const barCls = (x, sel) => `${x.kind} c-${x.color} ${x.done ? 'done' : ''} ${x.late ? 'late' : ''} ${x.milestone ? 'ms' : ''} ${sel === x.id ? 'sel' : ''}`;
 
   /* ---------- month: one row per week, items as bars across their days ---------- */
   function month(list) {
@@ -352,7 +352,7 @@
         return `<div class="mday${d.slice(0, 7) !== m0.slice(0, 7) ? ' out' : ''}${d === t ? ' today' : ''}${k > 4 ? ' we' : ''}" style="grid-column:${k + 1};grid-row:1 / -1" data-day="${d}"><span class="mnum">${Number(d.slice(8))}</span></div>`;
       }).join('');
       const bars = segs.map((s) => `<button type="button" class="mbar ${barCls(s.x, sel)}${s.a > s.x.span[0] ? ' cont-l' : ''}${s.b < s.x.span[1] ? ' cont-r' : ''}" data-sel="${s.x.id}"
-        style="grid-column:${diff(ws, s.a) + 1} / ${diff(ws, s.b) + 2};grid-row:${s.lane + 2};--c:var(--${s.x.color});--on:var(--${s.x.color}-on, #fff)" title="${esc(barTitle(s.x))}">${barLabel(s.x)}</button>`).join('');
+        style="grid-column:${diff(ws, s.a) + 1} / ${diff(ws, s.b) + 2};grid-row:${s.lane + 2};--c:var(--${s.x.color});--on:var(--${s.x.color}-on, #fff)" title="${esc(barTitle(s.x))}"><span class="mb-t">${barLabel(s.x)}</span></button>`).join('');
       out.push(`<div class="mweek" style="grid-template-rows:24px repeat(${Math.max(lanes.length, 1)}, 22px) minmax(14px, 1fr)">${cells}${bars}</div>`);
     }
     out.push('</div>');
@@ -463,7 +463,7 @@
     const prevScroll = el.calBody.querySelector('.tl-scroll');
     const keep = prevScroll && !state.scrollToToday ? { l: prevScroll.scrollLeft, t: prevScroll.scrollTop, a: state.tl && state.tl.a } : null;
     el.calBody.className = 'cal-body timeline';
-    el.calBody.innerHTML = `<div class="tl-scroll"><div class="tl" style="width:${LABEL_W + W}px;--row:${RH}px;--bar:${BH}px;--ms:${MS}px;--grow:${grow.toFixed(3)}">
+    el.calBody.innerHTML = `<div class="tl-scroll"><div class="tl" style="width:${LABEL_W + W}px;--row:${RH}px;--bar:${BH}px;--ms:${MS}px;--grow:${grow.toFixed(3)};--step:${(prefs.scale === 'day' ? 1 : 7) * px}px">
       <div class="tl-top"><div class="tl-corner"><span class="hint">${dated.length} of ${list.length} on the calendar · drag a bar to move it, its ends to change its dates</span></div>
         <div class="tl-head" style="width:${W}px">${head.join('')}</div></div>
       <div class="tl-mid"><div class="tl-labels" style="height:${H}px">${labels.join('')}</div>
