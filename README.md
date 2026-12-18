@@ -23,7 +23,7 @@ Projects are saved as `.research.json` files wherever you choose: a project fold
 - **Chrome and Edge:** Save writes back to the file you opened, and **Autosave** (on by default) saves it two seconds after each change. After a reload the app still knows which file it was; the first Save asks the browser for permission again.
 - **Firefox and Safari:** Open reads a file you pick, and Save downloads a new copy each time (no Autosave).
 
-The first time it opens, a welcome offers a **guided tour**: the greenhouse example grows in 12 short steps, from the question to the story it tells, to show the logic of a research tree: hypotheses and tests, plots as proofs, papers and studies, the Simple and Full views. **Example → Guided tour** brings it back at any time; your own project is set aside meanwhile and comes back as it was.
+The first time it opens, a welcome offers a **guided tour**: the greenhouse example grows in a few short steps, from the question to the story it tells, to show the logic of a research tree: hypotheses and tests, plots as proofs, papers and studies, the Simple and Full views, the exports. **Example → Guided tour** brings it back at any time; your own project is set aside meanwhile and comes back as it was.
 
 To try it, click **Example** in the toolbar and pick one, or open a file from `examples/`:
 
@@ -93,7 +93,7 @@ npm run desktop
 
 | Do this | How |
 | --- | --- |
-| See what the app is for | **Example → Guided tour**: 12 short steps on a small study |
+| See what the app is for | **Example → Guided tour**: a few short steps on a small study |
 | Write the research question | Click the **RQ** card |
 | Keep only the essentials on screen | **Simple** at the top (next to the tabs); **Full** brings everything back. See [Simple and Full](#simple-and-full) |
 | Add a hypothesis | Click an empty branch (`✓ If supported → next hypothesis`), or **Next hypotheses** in the side panel |

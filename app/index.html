@@ -69,9 +69,11 @@
           <select id="treeFont" class="font-pick" title="The font of the tree, also used in exports" aria-label="Tree font"></select>
           <select id="treeDir" class="font-pick" title="Which way the tree grows, also used in exports" aria-label="Tree direction"></select>
           <span class="tools-sep"></span>
-          <button type="button" id="btnSvg" title="Export the tree as an SVG image (for slides, Inkscape, Illustrator)">SVG</button>
-          <button type="button" id="btnPng" title="Export the tree as a PNG image">PNG</button>
-          <button type="button" id="btnPptx" title="Export the tree as a PowerPoint slide with editable shapes (PowerPoint, Keynote, Google Slides)">PPTX</button>
+          <span class="tree-export" role="group" aria-label="Export the tree">
+            <button type="button" id="btnSvg" title="Export the tree as an SVG image (for slides, Inkscape, Illustrator)">SVG</button>
+            <button type="button" id="btnPng" title="Export the tree as a PNG image">PNG</button>
+            <button type="button" id="btnPptx" title="Export the tree as a PowerPoint slide with editable shapes (PowerPoint, Keynote, Google Slides)">PPTX</button>
+          </span>
         </div>
         <div class="legend" aria-label="Legend">
           <span class="lg st-planned">Planned</span>

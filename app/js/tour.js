@@ -29,7 +29,8 @@
   const card = (...ids) => ids.map((id) => `#cards [data-id="${id}"]`);
 
   /* Each step: the plan as it stands, the card selected, what is lit, and why it matters.
-   * field: what is lit is in the side panel. views: the step has the two views to try. */
+   * field: what is lit is in the side panel. views: the step has the two views to try.
+   * tools: the tree's tools stay in sight, with the tour's card above them. */
   const STEPS = [
     { title: 'It starts with a question',
       text: 'Tomatoes in greenhouse B grow slowly, and nobody knows why. Everything in the tree is there to answer this one question.',
@@ -64,9 +65,12 @@
     { title: 'The tree writes your story',
       text: 'The path your results took becomes a text for a report, a paper or a supervisor. The dead ends stay in it: they show why the answer holds.',
       plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen', 'ex-clog', 'ex-leach']), view: 'story', sel: null, lit: ['#story'] },
+    { title: 'Put it in your slides and papers',
+      text: 'One click turns the tree into an image (SVG, PNG) or a PowerPoint slide whose cards you can still edit. The calendar exports the same way, the story as text or PDF. Share page makes a web page that anyone can read, with nothing to install.',
+      plan: () => RT.example(), recap: true, sel: null, lit: ['.tree-export'], tools: true },
     { title: 'Now, your question',
       text: 'Write your question, a first hypothesis and its test, then what each result would lead to. The tree grows as you learn. When you need more, there are also:',
-      more: ['Calendar and timeline', 'Final conclusions', 'Requirements between tests', 'Comments', 'History of the plan', 'Image and PowerPoint exports', 'A web page to share', 'Themes'],
+      more: ['Calendar and timeline', 'Final conclusions', 'Requirements between tests', 'Comments', 'History of the plan', 'Themes'],
       plan: () => RT.example(), recap: true, sel: null, lit: [] },
   ];
 
@@ -121,7 +125,7 @@
         window.removeEventListener('resize', onResize);
         if (d.open) d.close();
         d.remove();
-        document.documentElement.classList.remove('touring', 'tour-tree');
+        document.documentElement.classList.remove('touring', 'tour-tree', 'tour-tools');
         app.end();   // at once: the window may be closing
         resolve(how);
       } };
@@ -160,6 +164,7 @@
     $('[data-t="back"]').disabled = !i;
     $('[data-t="explore"]').hidden = !last;
     $('[data-t="next"]').textContent = last ? 'Start my project' : 'Next';
+    document.documentElement.classList.toggle('tour-tools', !!s.tools);
     document.documentElement.classList.toggle('tour-tree', !s.field);   // narrow windows: the tree alone, without the panel
     $('.tour-more').hidden = !s.more;
     $('.tour-more').innerHTML = (s.more || []).map((x) => `<li>${x}</li>`).join('');
@@ -189,7 +194,7 @@
     const narrow = W <= 820, w = Math.min(600, (narrow ? W : view.width) - 32);
     box.style.width = w + 'px';
     box.style.left = (narrow ? (W - w) / 2 : view.left + (view.width - w) / 2) + 'px';
-    box.style.top = H - box.offsetHeight - 18 + 'px';
+    box.style.top = (s.tools ? document.querySelector('.canvas-tools').getBoundingClientRect().top + 4 : H) - box.offsetHeight - 18 + 'px';
     const top = () => box.getBoundingClientRect().top;
     if (fit && s.view !== 'story') {
       const foot = Math.max(24, view.bottom - top() + 14);
@@ -199,13 +204,13 @@
     if (s.field) { const f = document.querySelector(s.lit[0]); if (f) f.scrollIntoView({ block: 'center' }); }
     const rs = s.lit.map((q) => document.querySelector(q)).filter(Boolean).map((e) => (s.field ? e.closest('.field') || e : e).getBoundingClientRect());
     lit.hidden = !rs.length;
-    lit.classList.toggle('soft', !!s.views);   // the whole tree stays clear, to see it change
+    lit.classList.toggle('soft', !!(s.views || s.tools));   // the whole tree stays clear, to see it change
     if (!rs.length) return;
     const m = 8;
     let r = { l: Math.min(...rs.map((x) => x.left)) - m, t: Math.min(...rs.map((x) => x.top)) - m, r: Math.max(...rs.map((x) => x.right)) + m, b: Math.max(...rs.map((x) => x.bottom)) + m };
     const meets = r.l < box.offsetLeft + w && r.r > box.offsetLeft;
     if (s.field && meets && r.b > top()) box.style.top = '12px';   // a field under the card: the card goes up
-    else if (meets) r.b = Math.min(r.b, top() - 12);
+    else if (meets && !s.tools) r.b = Math.min(r.b, top() - 12);
     r = { l: Math.max(4, r.l), t: Math.max(4, r.t), r: Math.min(W - 4, r.r), b: Math.min(H - 4, r.b) };
     Object.assign(lit.style, { left: r.l + 'px', top: r.t + 'px', width: Math.max(0, r.r - r.l) + 'px', height: Math.max(0, r.b - r.t) + 'px' });
   }
