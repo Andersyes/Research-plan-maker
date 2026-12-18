@@ -36,6 +36,7 @@
     lastSavedAt: null,
     autosavePaused: null,                               // why, when paused
     needsPermission: false,                             // Chrome/Edge after a reload: Save asks again
+    aside: null,                                        // the user's project, while the guided tour shows its example
   };
   const storedAssets = new Set(); // plots already kept on this computer with the draft
   let typingTimer = null, renderQueued = false, autosaveTimer = null, lastAutoBackup = 0, draftWarned = false;
@@ -70,6 +71,7 @@
 
   /* The draft: kept in the app's storage on this computer after every change. */
   function persistDraft() {
+    if (S.aside) return;   // the tour's example is not the user's work
     // plots are kept apart, once each, so the draft itself stays small
     for (const id of M.assetIds(S.plan)) {
       if (storedAssets.has(id) || !M.asset(id)) continue;
@@ -396,13 +398,60 @@
 
   /* Pick one of the example plans (RT.examples) and open it. */
   async function openExample() {
-    const ex = RT.examples.length > 1
-      ? await RT.ui.menu($('btnExample'), 'Open an example project', RT.examples.map((e) => ({ value: e, cls: 'ex-item',
-        html: `<b>${RT.util.esc(e.title)}</b><span class="hint">${RT.util.esc(e.blurb)}</span>` })))
-      : RT.examples[0];
-    if (!ex || !(await discardOK())) return;
+    const ex = await RT.ui.menu($('btnExample'), 'Take the tour, or open an example project', [
+      { value: 'tour', cls: 'ex-item', html: `<b>Guided tour</b><span class="hint">What a research tree is for, in ${RT.tour.steps} short steps. Your project is kept as it is.</span>` },
+      ...RT.examples.map((e) => ({ value: e, cls: 'ex-item', html: `<b>${RT.util.esc(e.title)}</b><span class="hint">${RT.util.esc(e.blurb)}</span>` }))]);
+    if (ex === 'tour') startTour();
+    else if (ex) loadExample(ex);
+  }
+
+  async function loadExample(ex) {
+    if (!(await discardOK())) return;
     load(ex.make());
     toast(`Example “${ex.title}” opened. Save it under a new name to keep your changes.`);
+  }
+
+  /* ---------- the guided tour (tour.js) ----------
+   * Its example takes the place of the project on screen only: the project is
+   * set aside whole, with its undo history and file, and nothing is saved,
+   * drafted or remembered until it is back. */
+  const ASIDE = ['plan', 'sel', 'file', 'saved', 'past', 'present', 'future', 'view', 'seenOutside', 'lastSavedAt', 'autosavePaused', 'needsPermission'];
+  const untouched = (p) => !Object.keys(p.nodes).length && !p.studies.length && !p.events.length && p.questions.length === 1 && !p.questions[0].text.trim() && !p.context.trim() && (!p.title.trim() || p.title === 'Untitled project');
+
+  async function startTour() {
+    while (S.saving) await new Promise((r) => setTimeout(r, 50));
+    if (S.aside) return;
+    commit();
+    RT.tour.markSeen();
+    $('toast').hidden = true;
+    const simple = RT.mode.simple;
+    S.aside = {};
+    for (const k of ASIDE) S.aside[k] = S[k];
+    Object.assign(S, { file: { name: null, handle: null, lastModified: null }, past: [], future: [], seenOutside: null, lastSavedAt: null, autosavePaused: null, needsPermission: false });
+    RT.mode.simple = false; modeButtons();
+    const how = await RT.tour.run({ show: showStep, end: () => endTour(simple) });
+    if (how === 'explore') { setView('tree'); loadExample(RT.examples[0]); }
+    else if (untouched(S.plan)) { select(S.plan.questions[0].id); RT.panel.focusFirst(); }
+    if (how === 'stop') toast('The tour is under Example whenever you want it.');
+  }
+
+  function showStep(plan, sel, view, recap) {
+    S.plan = plan; S.present = S.saved = snap(); S.sel = sel;
+    RT.tree.tour({ recap });
+    if (S.view !== view) setView(view); else RT.panel.render();
+    if (view === 'tree') RT.tree.render(); else RT.story.render();
+    $('emptyHint').hidden = true;
+    chrome();
+  }
+
+  function endTour(simple) {
+    Object.assign(S, S.aside);
+    S.aside = null;
+    RT.mode.simple = simple; modeButtons();
+    RT.tree.tour(null);
+    setView(S.view);
+    scheduleAutosave();
+    chrome();
   }
 
   /* `pending` gives {text, file, page} or null: from the Open dialog or a drop. */
@@ -461,7 +510,7 @@
   }
 
   async function autosave() {
-    if (!autosaveOn || !S.file.handle || S.autosavePaused || !isDirty()) return;
+    if (S.aside || !autosaveOn || !S.file.handle || S.autosavePaused || !isDirty()) return;
     if (S.saving || typingTimer || document.querySelector('dialog[open]')) { scheduleAutosave(); return; }
     if (!(await RT.files.permitted(S.file.handle, false))) { S.needsPermission = true; chrome(); return; }
     await save(false, { auto: true });
@@ -472,7 +521,7 @@
   /* Save (as = Save as…). Returns true once the plan is safely in a file. */
   async function save(as, opts) {
     const auto = !!(opts && opts.auto);
-    if (S.saving) return false;
+    if (S.saving || S.aside) return false;
     commit();
     S.saving = true;
     chrome();
@@ -620,7 +669,7 @@
       getSelection: () => S.sel,
       getView: () => S.view,
       unschedule,
-      change, select, addHypothesis, addQuestion, addStudy, deleteNode, toggleCollapse, conclusionBox, editConclusion, setFinal, clip, paste, openExample, showInTree, toast, copy,
+      change, select, addHypothesis, addQuestion, addStudy, deleteNode, toggleCollapse, conclusionBox, editConclusion, setFinal, clip, paste, openExample, startTour, showInTree, toast, copy,
       resized: () => queueRender(),
       openBackup, downloadBackup, currentFileName: () => S.file.name,
     };
@@ -700,6 +749,7 @@
       document.body.classList.remove('dropping');
       if (!hasFiles(e)) return;
       e.preventDefault();
+      RT.tour.stop();
       const pending = RT.files.fromDrop(e.dataTransfer);
       openFrom(() => pending);
     });
@@ -709,6 +759,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else checkOutside(); });
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', (e) => {
+      RT.tour.stop();
       commit();
       if (isDirty() && !RT.files.desktop) { e.preventDefault(); e.returnValue = ''; }
     });
@@ -721,6 +772,7 @@
       try {
         const win = window.__TAURI__.window.getCurrentWindow();
         win.onCloseRequested(async (e) => {
+          RT.tour.stop();
           commit();
           if (!isDirty()) return;
           e.preventDefault();
@@ -747,13 +799,23 @@
         }
         load(M.normalize(raw), file, { dirty: !draft.saved, keepRemembered: true });
         if (!draft.saved) {
-          toast('Restored your unsaved work from last time.');
+          if (!untouched(S.plan)) toast('Restored your unsaved work from last time.');
           scheduleAutosave();
         }
+        welcome();
         return;
       } catch (e) { /* fall through to a new plan */ }
     }
     load(M.newPlan());
+    welcome();
+  }
+
+  /* The first time the app opens, and only if there is no work in it yet. */
+  async function welcome() {
+    if (RT.tour.seen()) return;
+    if (!untouched(S.plan)) { RT.tour.markSeen(); return; }
+    if (await RT.tour.hello() === 'tour') startTour();
+    else { select(S.plan.questions[0].id); RT.panel.focusFirst(); }
   }
 
   start();

@@ -33,7 +33,7 @@
     for (const id of ['canvas', 'world', 'edges', 'levels', 'cards', 'zoomPct', 'backdrop', 'over']) el[id] = document.getElementById(id);
     document.getElementById('zoomIn').onclick = () => zoomCenter(state.k * 1.2);
     document.getElementById('zoomOut').onclick = () => zoomCenter(state.k / 1.2);
-    document.getElementById('zoomFit').onclick = fit;
+    document.getElementById('zoomFit').onclick = () => fit();
     const stubs = document.getElementById('showStubs');
     stubs.onchange = () => { state.showStubs = stubs.checked; render(); };
     el.font = document.getElementById('treeFont');
@@ -98,8 +98,8 @@
       items.push(q); parent.children.push(q);
       const roots = idx.rootsOf(question.id);
       roots.forEach((r) => make(r, q));
-      if (roots.length && !simple()) items.push({ key: question.id + ':recap', kind: 'recap', q: question, top: q, w: RECAP_W, depth: -2, children: [], parent: null });
-      if (stubs || !roots.length) {
+      if (roots.length && !simple() && !(state.touring && !state.touring.recap)) items.push({ key: question.id + ':recap', kind: 'recap', q: question, top: q, w: RECAP_W, depth: -2, children: [], parent: null });
+      if (stubs || (!roots.length && !state.touring)) {
         const add = { key: question.id + ':root', kind: 'stub', parentId: null, branch: null, rq: question.id, first: !roots.length, depth: 1, children: [], parent: q };
         items.push(add); q.children.push(add);
       }
@@ -555,13 +555,38 @@
     zoomAt(k, r.left + r.width / 2, r.top + r.height / 2);
   }
 
-  function fit() {
+  function fit(foot) {   // foot: the room kept free at the bottom, for the tools
+    foot = foot || 60;
     const r = el.canvas.getBoundingClientRect(), b = state.bounds;
     if (!b || !r.width) return;
-    const k = RT.util.clamp(Math.min((r.width - 20) / b.w, (r.height - 60) / b.h, 1), 0.25, 1);
+    const k = RT.util.clamp(Math.min((r.width - 20) / b.w, (r.height - foot) / b.h, 1), 0.25, 1);
     state.k = k;
     state.x = b.w * k < r.width ? (r.width - b.w * k) / 2 : 10;
-    state.y = b.h * k < r.height - 60 ? (r.height - 60 - b.h * k) / 2 : 0;
+    state.y = b.h * k < r.height - foot ? (r.height - foot - b.h * k) / 2 : 0;
+    apply();
+  }
+
+  /* Too small to read once fitted: closer, on the given cards (elements). */
+  function closer(els, foot) {
+    if (state.k >= 0.55 || !els.length) return;
+    const its = state.items.filter((i) => els.includes(i.el)), r = el.canvas.getBoundingClientRect(), m = 24;
+    if (!its.length) return;
+    const x0 = Math.min(...its.map((i) => i.x)), y0 = Math.min(...its.map((i) => i.y)), x1 = Math.max(...its.map((i) => i.x + (i.w || CARD_W))), y1 = Math.max(...its.map((i) => i.y + i.h));
+    const k = RT.util.clamp(Math.min((r.width - m) / (x1 - x0), (r.height - foot - m) / (y1 - y0), 0.85), state.k, 1);
+    state.k = k;
+    state.x = r.width / 2 - ((x0 + x1) / 2) * k;
+    state.y = (r.height - foot) / 2 - ((y0 + y1) / 2) * k;
+    apply();
+  }
+
+  /* The guided tour draws the tree without its empty branches, and without
+   * the recap until it is explained. tour(null) puts the view back. */
+  let before = null;
+  function tour(o) {
+    if (o && !before) before = { x: state.x, y: state.y, k: state.k, dir: state.dir, showStubs: state.showStubs };
+    if (o) { state.showStubs = false; state.touring = o; return; }
+    if (before) Object.assign(state, before, { touring: null });
+    before = null;
     apply();
   }
 
@@ -610,8 +635,8 @@
     if (state.justPanned) return;
     const t = e.target;
     if (t.closest('.canvas-tools, .legend')) return;
-    const ex = t.closest('[data-act="example"]');
-    if (ex) { h.openExample(); return; }
+    const ex = t.closest('[data-act="example"], [data-act="tour"]');
+    if (ex) { if (ex.dataset.act === 'tour') h.startTour(); else h.openExample(); return; }
     if (t.closest('.empty-hint')) return;
     const on = t.closest('[data-cbox-on]'), off = t.closest('[data-cbox-off]');
     if (on || off) { h.conclusionBox((on || off).dataset[on ? 'cboxOn' : 'cboxOff'], !!on); return; }
@@ -666,5 +691,5 @@
     return out;
   }
 
-  RT.tree = { init, render, fit, ensureVisible, build, place, edgeList, levelList, vertical, skinKey, skinOf, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
+  RT.tree = { init, render, fit, closer, tour, ensureVisible, build, place, edgeList, levelList, vertical, skinKey, skinOf, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
 })(window.RT);
