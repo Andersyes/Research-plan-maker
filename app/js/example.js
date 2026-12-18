@@ -127,11 +127,16 @@
     ];
 
     const plan = {
-      format: 'research-tree', version: 5,
+      format: 'research-tree', version: 6,
       title: 'Slow tomatoes in greenhouse B',
+      // what will be answered together: a paper on the slow tomatoes, a study for the spring crop
+      studies: [
+        { id: 'ex-paper', kind: 'paper', title: 'Why tomatoes lag behind in greenhouse B' },
+        { id: 'ex-study', kind: 'study', title: 'Getting greenhouse B ready for spring' },
+      ],
       questions: [
-        { id: 'q1', text: 'Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?' },
-        { id: 'q-spring', text: 'Can greenhouse B take the early lettuce crop next spring?' },
+        { id: 'q1', study: 'ex-paper', text: 'Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?' },
+        { id: 'q-spring', study: 'ex-study', text: 'Can greenhouse B take the early lettuce crop next spring?' },
       ],
       context: 'Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.',
       createdAt: '2026-08-28T09:00:00.000Z', updatedAt: '2026-09-28T08:00:00.000Z',
@@ -163,7 +168,7 @@
     before['ex-light'].status = 'running';
     before['ex-nitrogen'].test = Object.assign({}, before['ex-nitrogen'].test, { prediction: 'Lower soil nitrate in B.', supportedIf: '', refutedIf: '' });
     before['ex-nitrogen'].confidence = 50;
-    plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, questions: plan.questions.slice(0, 1), context: plan.context, nodes: before } }];
+    plan.snapshots = [{ id: 'ex-s1', name: 'Plan at kick-off', at: '2026-09-02T17:00:00.000Z', data: { title: plan.title, studies: plan.studies.slice(0, 1), questions: plan.questions.slice(0, 1), context: plan.context, nodes: before } }];
     return RT.model.normalize(plan);
   };
 

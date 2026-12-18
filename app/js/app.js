@@ -435,7 +435,8 @@
     if (how === 'stop') toast('The tour is under Example whenever you want it.');
   }
 
-  function showStep(plan, sel, view, recap) {
+  function showStep(plan, sel, view, recap, simple) {
+    RT.mode.simple = simple; modeButtons();
     S.plan = plan; S.present = S.saved = snap(); S.sel = sel;
     RT.tree.tour({ recap });
     if (S.view !== view) setView(view); else RT.panel.render();

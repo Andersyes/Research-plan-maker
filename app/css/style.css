@@ -688,6 +688,7 @@ button.danger { background: var(--refuted); border-color: var(--refuted); color:
 .tour { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: hidden; }
 .tour::backdrop { background: transparent; }
 .tour-lit { position: absolute; border-radius: 12px; outline: 3px solid var(--accent); box-shadow: 0 0 0 9999px rgba(10, 14, 22, .42); transition: left .28s, top .28s, width .28s, height .28s; pointer-events: none; }
+.tour-lit.soft { box-shadow: 0 0 0 6px var(--surface), 0 0 0 7px var(--ink-3); }   /* seen on a dark bar too */
 .tour-card { position: absolute; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
 .tour-top { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 12.5px; }
 .tour-top button { border-color: transparent; background: transparent; }
@@ -695,7 +696,9 @@ button.danger { background: var(--refuted); border-color: var(--refuted); color:
 .tour-bar i { display: block; height: 100%; background: var(--accent); transition: width .28s; }
 .tour-card h2 { margin: 4px 0 4px; font-size: 19px; line-height: 1.25; }
 .tour-card p { margin: 0 0 12px; font-size: 15px; line-height: 1.5; }
-.tour-btns { display: flex; align-items: center; gap: 8px; }
+.tour-more { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
+.tour-more li { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 13px; }
+.tour-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .touring .canvas-tools { visibility: hidden; }
 .touring #cards .card.selected { outline: none; }
 .touring #cards .card button { visibility: hidden; }   /* looking, not editing */

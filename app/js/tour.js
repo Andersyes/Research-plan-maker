@@ -13,6 +13,7 @@
   function at(ids, todo, open) {
     const p = RT.example();
     p.questions = p.questions.slice(0, 1);
+    p.studies = []; p.questions[0].study = null;   // the level above comes in a step of its own
     p.events = []; p.snapshots = [];
     for (const id of Object.keys(p.nodes)) if (!ids.includes(id)) delete p.nodes[id];
     for (const n of Object.values(p.nodes)) {
@@ -27,7 +28,8 @@
   }
   const card = (...ids) => ids.map((id) => `#cards [data-id="${id}"]`);
 
-  /* Each step: the plan as it stands, the card selected, what is lit, and why it matters. */
+  /* Each step: the plan as it stands, the card selected, what is lit, and why it matters.
+   * field: what is lit is in the side panel. views: the step has the two views to try. */
   const STEPS = [
     { title: 'It starts with a question',
       text: 'Tomatoes in greenhouse B grow slowly, and nobody knows why. Everything in the tree is there to answer this one question.',
@@ -44,17 +46,27 @@
     { title: 'Refuted is progress',
       text: 'The light was the same in both. The guess was wrong, but the test did its job: one cause is ruled out, and the path goes on to nitrogen. The other branch fades.',
       plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen'], [], ['ex-nitrogen']), sel: 'ex-light', lit: card('ex-light', 'ex-shade', 'ex-nitrogen') },
+    { title: 'Show your proof',
+      text: 'Attach what backs each result: a plot, a data file, a report. Here the light curves of the two greenhouses almost overlap, so anyone can check the conclusion. Drop or paste a plot here; it also appears in your story.',
+      plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen'], [], ['ex-nitrogen']), sel: 'ex-light', lit: ['#panel .ev-section'], field: true },
     { title: 'Each step follows from the last',
       text: 'B does lack nitrogen. The conclusion says what was learned, and the next hypothesis asks why it is missing. Read any branch backwards and you see why each test was done.',
       plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen', 'ex-clog'], [], ['ex-clog']), sel: 'ex-nitrogen', lit: [...card('ex-nitrogen', 'ex-clog'), '#cards [data-cbox="ex-nitrogen"]'] },
     { title: 'See where you stand',
       text: 'Each card shows its status: planned, running, supported or refuted. The recap at the end lists what the question has taught you so far, and how many tests are done.',
       plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen', 'ex-clog', 'ex-leach']), recap: true, sel: null, lit: ['#cards .recap'] },
+    { title: 'Group questions into papers',
+      text: 'A project often has several questions. Put those you will answer together into a paper or a study: here, a paper on the slow tomatoes and a study for the spring crop. This level is optional.',
+      plan: () => RT.example(), recap: true, sel: null, lit: card('ex-paper', 'ex-study', 'q1', 'q-spring') },
+    { title: 'Simple or Full',
+      text: 'Simple keeps only the logic: the questions, the hypotheses and their results. Full adds the tests, conclusions, proofs and recaps. Switch whenever you like, nothing is lost. Try it:',
+      plan: () => RT.example(), recap: true, sel: null, lit: ['.mode-seg'], views: true },
     { title: 'The tree writes your story',
       text: 'The path your results took becomes a text for a report, a paper or a supervisor. The dead ends stay in it: they show why the answer holds.',
       plan: () => at(['ex-light', 'ex-shade', 'ex-nitrogen', 'ex-clog', 'ex-leach']), view: 'story', sel: null, lit: ['#story'] },
     { title: 'Now, your question',
-      text: 'Write your question, a first hypothesis and its test, then what each result would lead to. The tree grows as you learn. The calendar, the exports and the rest can wait until you need them.',
+      text: 'Write your question, a first hypothesis and its test, then what each result would lead to. The tree grows as you learn. When you need more, there are also:',
+      more: ['Calendar and timeline', 'Final conclusions', 'Requirements between tests', 'Comments', 'History of the plan', 'Image and PowerPoint exports', 'A web page to share', 'Themes'],
       plan: () => RT.example(), recap: true, sel: null, lit: [] },
   ];
 
@@ -91,7 +103,7 @@
   /* ---------- the tour ---------- */
   let cur = null;   // {d, i, app, done, known}
 
-  /* app: {show(plan, sel, view, recap)} draws a step, {end()} puts the user's
+  /* app: {show(plan, sel, view, recap, simple)} draws a step, {end()} puts the user's
    * project back; resolves with how it ended:
    * 'start', 'explore', or 'stop' when it is left before the end. */
   function run(app) {
@@ -101,8 +113,8 @@
       d.setAttribute('aria-labelledby', 'tour-t'); d.setAttribute('aria-describedby', 'tour-x');
       d.innerHTML = `<div class="tour-lit" aria-hidden="true"></div>
         <div class="tour-card"><div class="tour-top"><span class="tour-n"></span><span class="tour-bar" aria-hidden="true"><i></i></span><button type="button" class="icon" data-t="stop" aria-label="Leave the tour" title="Leave the tour (Esc)">✕</button></div>
-        <div aria-live="polite"><h2 id="tour-t"></h2><p id="tour-x"></p></div>
-        <div class="tour-btns"><button type="button" data-t="back">Back</button><span class="spacer"></span><button type="button" data-t="explore">Explore this example</button><button type="button" class="primary" data-t="next">Next</button></div></div>`;
+        <div aria-live="polite"><h2 id="tour-t"></h2><p id="tour-x"></p><ul class="tour-more"></ul></div>
+        <div class="tour-btns"><button type="button" data-t="back">Back</button><span class="spacer"></span><span class="seg tour-views" role="group" aria-label="Try the two views"><button type="button" data-t="simple">Simple</button><button type="button" data-t="full">Full</button></span><span class="spacer"></span><button type="button" data-t="explore">Explore this example</button><button type="button" class="primary" data-t="next">Next</button></div></div>`;
       cur = { d, i: 0, app, known: new Set(), done: (how) => {
         if (!cur) return;
         cur = null;
@@ -116,6 +128,7 @@
       const go = (t) => {
         if (!cur) return;
         if (t === 'stop' || t === 'explore') cur.done(t);
+        else if (t === 'simple' || t === 'full') view(t === 'simple');
         else if (t === 'back') { if (cur.i) step(cur.i - 1); }
         else if (cur.i === STEPS.length - 1) cur.done('start');
         else step(cur.i + 1);
@@ -148,7 +161,10 @@
     $('[data-t="explore"]').hidden = !last;
     $('[data-t="next"]').textContent = last ? 'Start my project' : 'Next';
     document.documentElement.classList.toggle('tour-tree', !s.field);   // narrow windows: the tree alone, without the panel
-    cur.app.show(s.plan(), s.sel, s.view || 'tree', !!s.recap);
+    $('.tour-more').hidden = !s.more;
+    $('.tour-more').innerHTML = (s.more || []).map((x) => `<li>${x}</li>`).join('');
+    $('.tour-views').hidden = !s.views;
+    draw(!!s.views);   // the views are tried from Simple, as every other step is in Full
     // the cards that were not there one step before come in softly
     const ids = new Set([...document.querySelectorAll('#cards .card')].map((c) => c.dataset.id || c.dataset.cbox + ':c'));
     document.querySelectorAll('#cards .card').forEach((c) => { if (!cur.known.has(c.dataset.id || c.dataset.cbox + ':c')) c.classList.add('tour-new'); });
@@ -157,6 +173,13 @@
     clearTimeout(timer); timer = setTimeout(() => place(false), 120);   // the story is drawn a moment later
     $('[data-t="next"]').focus();
   }
+
+  function draw(simple) {
+    const s = STEPS[cur.i];
+    cur.app.show(s.plan(), s.sel, s.view || 'tree', !!s.recap, simple);
+    for (const [t, on] of [['simple', simple], ['full', !simple]]) { const b = cur.d.querySelector(`[data-t="${t}"]`); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  }
+  function view(simple) { draw(simple); place(true); }
 
   /* The card at the bottom of the view, the tree fitted above it, and the light on the step's subject. */
   function place(fit) {
@@ -176,6 +199,7 @@
     if (s.field) { const f = document.querySelector(s.lit[0]); if (f) f.scrollIntoView({ block: 'center' }); }
     const rs = s.lit.map((q) => document.querySelector(q)).filter(Boolean).map((e) => (s.field ? e.closest('.field') || e : e).getBoundingClientRect());
     lit.hidden = !rs.length;
+    lit.classList.toggle('soft', !!s.views);   // the whole tree stays clear, to see it change
     if (!rs.length) return;
     const m = 8;
     let r = { l: Math.min(...rs.map((x) => x.left)) - m, t: Math.min(...rs.map((x) => x.top)) - m, r: Math.max(...rs.map((x) => x.right)) + m, b: Math.max(...rs.map((x) => x.bottom)) + m };

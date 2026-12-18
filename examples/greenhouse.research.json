@@ -2,17 +2,28 @@
   "format": "research-tree",
   "version": 6,
   "title": "Slow tomatoes in greenhouse B",
-  "studies": [],
+  "studies": [
+    {
+      "id": "ex-paper",
+      "kind": "paper",
+      "title": "Why tomatoes lag behind in greenhouse B"
+    },
+    {
+      "id": "ex-study",
+      "kind": "study",
+      "title": "Getting greenhouse B ready for spring"
+    }
+  ],
   "questions": [
     {
       "id": "q1",
       "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
-      "study": null
+      "study": "ex-paper"
     },
     {
       "id": "q-spring",
       "text": "Can greenhouse B take the early lettuce crop next spring?",
-      "study": null
+      "study": "ex-study"
     }
   ],
   "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
@@ -29,12 +40,18 @@
       "at": "2026-09-02T17:00:00.000Z",
       "data": {
         "title": "Slow tomatoes in greenhouse B",
-        "studies": [],
+        "studies": [
+          {
+            "id": "ex-paper",
+            "kind": "paper",
+            "title": "Why tomatoes lag behind in greenhouse B"
+          }
+        ],
         "questions": [
           {
             "id": "q1",
             "text": "Why do tomato plants in greenhouse B grow more slowly than in greenhouse A?",
-            "study": null
+            "study": "ex-paper"
           }
         ],
         "context": "Same variety, sown the same week in both greenhouses. By week 6, plants in B are about 25 % shorter, with paler leaves. We want the cause before the next crop is planted in March.",
