@@ -95,8 +95,8 @@
       'planned-bg': '#eceee8', 'running-bg': '#f8e6f1', 'supported-bg': '#e0f0e6', 'refuted-bg': '#fbe5e4', 'inconclusive-bg': '#fdf1c4', 'abandoned-bg': '#eceeea',
       kinds: { task: '#2a6a8f', writing: '#7a4a8c', presentation: '#a8551c', meeting: '#1f7a78', deadline: '#a12d50', other: '#5d6b76' },
     },
-    font: { css: '"Gill Sans", "Gill Sans MT", "Gill Sans Nova", Candara, Calibri, "Trebuchet MS", sans-serif', office: 'Gill Sans MT' },
-    titles: 'Baskerville, "Libre Baskerville", "Baskerville Old Face", Palatino, Georgia, serif',
+    font: { css: 'Cabin, "Gill Sans", "Gill Sans MT", "Gill Sans Nova", Candara, Calibri, "Trebuchet MS", sans-serif', office: 'Gill Sans MT' },
+    titles: '"Libre Baskerville", Baskerville, "Baskerville Old Face", Palatino, Georgia, serif',
     hyp: { size: 14.5, lh: 19, lines: 4 }, hypQ: { size: 16, lh: 20 },
     solid: (k) => ({ question: '#f3e3b3', study: '#fbfaf3' }[k]),
     zones(F) { const sea = F.cuts.slice(F.q), e = [...sea, F.u1]; return [[F.area(F.u0, F.u1), '#f3e3b3'], ...sea.map((u, i) => [F.area(u, e[i + 1]), this.water(i, sea.length)])]; },
@@ -192,7 +192,7 @@
       'planned-bg': '#edf0f2', 'running-bg': '#fff3bf', 'supported-bg': '#daf3e5', 'refuted-bg': '#fde3e1', 'inconclusive-bg': '#fdebd3', 'abandoned-bg': '#eef0f1',
       kinds: { task: '#1d62b8', writing: '#8a3fa0', presentation: '#c2500a', meeting: '#00808a', deadline: '#b4215a', other: '#626a72' },
     },
-    font: { css: '"Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif', office: 'Arial' },
+    font: { css: '"Nunito Sans", "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif', office: 'Arial' },
     hyp: { size: 14.5, lh: 19, lines: 4, bold: 700 }, hypQ: { size: 15.5, lh: 20 },
     solid: (k, key) => (k === 'study' ? METRO.navy : k === 'final' ? (key === 'path' ? '#111417' : '#4d545b') : null), bare: true,   // no boxes: text beside a line
     zones(F) { const e = [F.u0, ...F.cuts, F.u1]; return e.slice(1).map((u, i) => [F.area(e[i], u), (i + F.q) % 2 ? '#eaf0f3' : '#ffffff']); },
@@ -263,7 +263,7 @@
       'planned-bg': '#dfe8f0', 'running-bg': '#c9dff5', 'supported-bg': '#d3e8c2', 'refuted-bg': '#f6d3c9', 'inconclusive-bg': '#f7e3a4', 'abandoned-bg': '#e4e9ed',
       kinds: { task: '#1f5c9e', writing: '#7b4a90', presentation: '#a85420', meeting: '#1d7672', deadline: '#a23055', other: '#4f6a89' },
     },
-    font: { css: 'Charter, "Bitstream Charter", "Charis SIL", Cambria, Georgia, serif', office: 'Georgia' },
+    font: { css: '"Charis SIL", Charter, "Bitstream Charter", Cambria, Georgia, serif', office: 'Georgia' },
     hyp: { size: 14.5, lh: 20, lines: 4 }, hypQ: { size: 15.5, lh: 21 },
     solid: (k) => (k === 'study' ? '#082a52' : null),
     gap: { flow: 26, side: 8 },
@@ -336,7 +336,7 @@
       'planned-bg': '#dcdfd9', 'running-bg': '#cfe2f2', 'supported-bg': '#cde9d8', 'refuted-bg': '#f6d4d1', 'inconclusive-bg': '#f7e3b6', 'abandoned-bg': '#dcdeda',
       kinds: { task: '#20639b', writing: '#7c4796', presentation: '#b5500f', meeting: '#157a76', deadline: '#ab2a55', other: '#575d58' },
     },
-    font: { css: '"DIN Alternate", Bahnschrift, "D-DIN", "Avenir Next Condensed", "Arial Narrow", sans-serif', office: 'Arial Narrow' },
+    font: { css: 'Barlow, "DIN Alternate", Bahnschrift, "D-DIN", "Avenir Next Condensed", "Arial Narrow", sans-serif', office: 'Arial Narrow' },
     hyp: { size: 15, lh: 19, lines: 4 },
     solid: (k, key) => (k === 'study' || k === 'question' ? '#fb8232' : k === 'final' ? (key === 'path' ? '#f1ce3c' : '#e2d7a8') : null),
     gap: { flow: 10, side: 6 }, levelWord: 'Rack', over: true,   // the cables are drawn over the modules, along their socket strips
@@ -413,7 +413,7 @@
       'planned-bg': '#e2e8ef', 'running-bg': '#e6e3f1', 'supported-bg': '#d3def0', 'refuted-bg': '#fcd3e5', 'inconclusive-bg': '#e6d9ee', 'abandoned-bg': '#e6e9ec',
       kinds: { task: '#12459b', writing: '#5b1f7a', presentation: '#c40f66', meeting: '#2f62b4', deadline: '#9b0f52', other: '#4564a0' },
     },
-    font: { css: 'Futura, "Century Gothic", "URW Gothic", "Avenir Next", "Trebuchet MS", sans-serif', office: 'Century Gothic' },
+    font: { css: 'Jost, Futura, "Century Gothic", "URW Gothic", "Avenir Next", "Trebuchet MS", sans-serif', office: 'Century Gothic' },
     head: 34, idSize: 20,
     hyp: { size: 13.5, lh: 19, lines: 4 }, hypQ: { size: 15, lh: 19, bold: 700 },
     solid: (k, key) => (k === 'study' || (k === 'final' && key === 'path') ? BLUE : k === 'final' ? '#4564a0' : null),
@@ -489,6 +489,39 @@
   /* The tree's font: the theme's, unless the user chose one of the plan's. */
   function fontOf(plan) { const t = on(); return t && !ownFont ? t.font : RT.model.fontOf(plan); }
 
+  /* The themes' own fonts: app/fonts/<theme>.js, loaded when the theme is used. Each face is
+   * [family, weight, style, subset, WOFF2 in base64]. */
+  const RANGE = {
+    latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+    'latin-ext': 'U+0100-0130,U+0132-0151,U+0154-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+  };
+  const EXT = /[\u0100-\u0130\u0132-\u0151\u0154-\u02ba\u1e00-\u1e9f\u1ef2-\u1eff\u20a0-\u20ab\u20ad-\u20c0\u2113]/;
+  const FACES = {}, LOADS = {};
+  function addFonts(id, faces) { FACES[id] = faces; }
+  function load(id) {
+    return LOADS[id] = LOADS[id] || new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `fonts/${id}.js`; s.onload = resolve; s.onerror = () => reject(new Error('missing ' + s.src));
+      document.head.appendChild(s);
+    }).then(() => Promise.all(FACES[id].map(([family, weight, style, set, data]) => {
+      const f = new FontFace(family, `url(data:font/woff2;base64,${data})`, { weight, style, unicodeRange: RANGE[set] });
+      document.fonts.add(f);
+      return f.load();
+    }))).catch((e) => { console.warn('Theme fonts:', e.message); });   // without them, the computer's fonts are used
+  }
+  /* Resolves once the current theme's fonts can be measured and drawn. */
+  const ready = () => (cur ? load(cur) : Promise.resolve());
+  /* An exported SVG with the faces it uses inside, so it looks the same on any computer. */
+  function embed(svg) {
+    if (!cur || !FACES[cur]) return svg;
+    const italic = /font-style="italic"/.test(svg), ext = EXT.test(svg);
+    const use = FACES[cur].filter(([family, weight, style, set]) => (svg.includes(`font-family='${family}`) || svg.includes(`font-family='"${family}"`))
+      && (style === 'normal' || italic) && (set === 'latin' || ext) && (weight === '400' || weight.includes(' ') || svg.includes(`font-weight="${weight}"`) || (weight === '700' && cur === 'cyan')));
+    return svg.replace('>', `><style>${use.map(([family, weight, style, set, data]) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};unicode-range:${RANGE[set]};src:url(data:font/woff2;base64,${data}) format("woff2")}`).join('')}</style>`);
+  }
+  /* Draws again when the fonts arrive, as the cards are measured with them. */
+  function refresh() { const id = cur; if (id) ready().then(() => { if (cur === id && onChange) onChange(); }); }
+
   const strokeAttrs = (s) => `stroke="${s.color}" stroke-width="${s.sw}" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}${s.op != null ? ` opacity="${s.op}"` : ''}`;
   /* A link as SVG text: what is under it, the line, its decoration, the outcome that opened it. */
   function edge(t, e, simple) {
@@ -562,6 +595,7 @@
     ownFont = false; put(FONT_KEY, null);   // a new theme starts with its own font
     apply();
     if (onChange) onChange();
+    refresh();
   }
   /* the tree's font menu: the theme's font, or one of the plan's */
   function useOwnFont(yes) { ownFont = !!yes; put(FONT_KEY, yes ? 'off' : null); }
@@ -602,7 +636,8 @@
     const b = document.getElementById('btnTheme');
     if (b) b.onclick = () => open(b);
     apply();
+    refresh();
   }
 
-  RT.theme = { init, on, set, fontOf, themed: () => !!cur, ownFont: () => ownFont, useOwnFont, edge, linkOf, flatCard, zonesOf, idSize, markSvg, kinds: () => (cur ? T[cur].kinds : null), IDS, themes: T };
+  RT.theme = { init, on, set, fontOf, themed: () => !!cur, ownFont: () => ownFont, useOwnFont, addFonts, ready, embed, edge, linkOf, flatCard, zonesOf, idSize, markSvg, kinds: () => (cur ? T[cur].kinds : null), IDS, themes: T };
 })(window.RT);

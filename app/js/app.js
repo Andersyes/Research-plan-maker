@@ -124,7 +124,7 @@
 
   /* ---------- rendering ---------- */
   function queueRender() {
-    if (renderQueued) return;
+    if (renderQueued || !S.plan) return;   // no project yet: loading one draws it
     renderQueued = true;
     let done = false;
     const run = () => {
@@ -533,6 +533,7 @@
     commit();
     const name = RT.files.slug(S.plan.title) + '.html';
     try {
+      await RT.theme.ready();
       if (await RT.files.download(name, RT.share.page(S.plan), 'text/html')) {
         toast(`Saved ${name}. Send it to anyone: it opens in any web browser, and Research Tree can open it to edit or comment.`, 9000);
       }
@@ -593,6 +594,7 @@
   async function exportImage(kind) {
     const name = RT.files.slug(S.plan.title) + '-tree.' + kind;
     try {
+      await RT.theme.ready();
       const data = kind === 'svg' ? RT.exporter.svg(S.plan) : kind === 'pptx' ? RT.pptx.slide(S.plan) : await RT.exporter.png(S.plan);
       const type = { svg: 'image/svg+xml', png: 'image/png', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[kind];
       if (await RT.files.download(name, data, type)) toast('Exported ' + name);
@@ -604,6 +606,7 @@
     const v = RT.calexport.view();
     const name = RT.files.slug(S.plan.title) + (v.view === 'month' ? '-calendar-' + v.month.slice(0, 7) : '-timeline') + '.' + kind;
     try {
+      await RT.theme.ready();
       const data = kind === 'svg' ? RT.calexport.svg(S.plan) : kind === 'pptx' ? RT.calexport.pptx(S.plan) : await RT.calexport.png(S.plan);
       const type = { svg: 'image/svg+xml', png: 'image/png', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[kind];
       if (await RT.files.download(name, data, type)) toast('Exported ' + name);
@@ -626,7 +629,7 @@
     RT.story.init(handlers);
     RT.history.init(handlers);
     RT.calendar.init(handlers);
-    RT.theme.init(() => { RT.panel.render(); queueRender(); });
+    RT.theme.init(() => { if (S.plan) { RT.panel.render(); queueRender(); } });
     modeButtons();
 
     $('btnNew').onclick = newPlan;

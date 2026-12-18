@@ -264,7 +264,7 @@
     item(PAL.ink2, 'Milestone', true);
     o.push(`<text x="${W - MARGIN}" y="${ly}" font-size="11" text-anchor="end" fill="${PAL.ink3}">${esc(RT.util.date(new Date().toISOString()))} · Research Tree</text>`);
     o.push('</svg>');
-    return { svg: o.join('\n'), w: W, h: H, view: d.info.view, month: d.info.month };
+    return { svg: RT.theme.embed(o.join('\n')), w: W, h: H, view: d.info.view, month: d.info.month };
   }
 
   async function png(plan) {

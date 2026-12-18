@@ -271,7 +271,7 @@
     }
     o.push(`<text x="${W - 40}" y="${ly}" font-size="11" text-anchor="end" fill="${PAL.ink3}">${esc(RT.util.date(new Date().toISOString()))} · Research Tree</text>`);
     o.push('</svg>');
-    return { svg: o.join('\n'), w: W, h: H };
+    return { svg: RT.theme.embed(o.join('\n')), w: W, h: H };
   }
 
   /* Any card in a theme: the theme's drawing (the same as on screen), then its text. */

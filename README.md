@@ -157,7 +157,7 @@ IDs are computed, not stored, so they stay right when you add or delete hypothes
 - **Patch bay**: hypotheses are synthesiser modules, patched with cables from the socket of each outcome. A lamp shows the status, a knob the confidence, and the timeline is a step sequencer.
 - **Two-ink print**: blue and pink posters, where every status has its own pattern, so you can read it without telling the colours apart.
 
-A theme has its own font for the tree; the font menu still lets you choose another. The fonts come from your computer, so a theme can look slightly different on another system. The choice is kept on this computer, not in the project file. The themes have one set of colours each: they do not follow the computer's dark mode. Their code is in `app/js/themes.js` and `app/css/themes.css`.
+A theme has its own font for the tree; the font menu still lets you choose another. The fonts are free ones that come with the app (Cabin and Libre Baskerville, Nunito Sans, Charis SIL, Barlow, Jost), so a theme looks the same on every computer. They are also put inside the SVG, PNG and shared-page exports. A PowerPoint slide cannot carry them: it names a similar font that comes with Office. The choice is kept on this computer, not in the project file. The themes have one set of colours each: they do not follow the computer's dark mode. Their code is in `app/js/themes.js` and `app/css/themes.css`.
 
 ### Simple and Full
 
@@ -304,6 +304,7 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/index.html` | The page |
 | `app/css/style.css` | Styles, light and dark, print |
 | `app/css/themes.css`, `app/js/themes.js` | The optional themes: their colours, and the drawings shared by the tree and its exports |
+| `app/fonts/` | The themes' fonts, one script per theme, loaded only when the theme is used. All are under the SIL Open Font License (`*-LICENSE.txt`) |
 | `app/js/model.js` | Data model: IDs, outcomes, parents and links, final conclusions, requirements, events, plots, copy and paste, path state, comments, snapshots and comparison, loading and repairing files |
 | `app/js/tree.js` | Tree view: layout, edges, pan and zoom |
 | `app/js/panel.js` | Side panel editor, its text size and width |
@@ -333,4 +334,4 @@ In short: anyone may use, study, change and share Research Tree, including for w
 
 **Your plans are yours.** The license covers the program, not what you make with it: plan files, shared pages, exported images and research stories belong to their authors, who can share or publish them under any terms.
 
-The desktop app is built with [Tauri](https://tauri.app) and its plugins (MIT or Apache 2.0), whose licenses allow this.
+The desktop app is built with [Tauri](https://tauri.app) and its plugins (MIT or Apache 2.0), whose licenses allow this. The themes' fonts are under the SIL Open Font License 1.1 (see `app/fonts/`).
