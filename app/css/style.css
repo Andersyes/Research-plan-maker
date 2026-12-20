@@ -80,6 +80,8 @@ button.icon { min-width: 30px; padding: 5px 6px; }
   padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; color: var(--ink); }
+button.brand { font: inherit; font-weight: 650; background: none; border: 0; padding: 3px 6px; margin: -3px -6px; }
+button.brand:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .docname { flex: 1; min-width: 140px; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
 #docTitle { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .filename { color: var(--ink-3); font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; }
@@ -408,6 +410,16 @@ textarea:disabled, input:disabled { background: var(--surface-2); color: var(--i
 .story ul { padding-left: 20px; }
 .story li { margin: 6px 0; }
 .story .empty { color: var(--ink-3); font-style: italic; }
+
+/* ---------- a newer version is out (update.js) ---------- */
+.update-bar {
+  display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 7px 14px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); font-size: 13.5px;
+}
+.update-bar[hidden] { display: none; }
+.update-bar .up-msg { flex: 1; min-width: 220px; }
+.update-bar button { padding: 3px 10px; }
+.update-bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* ---------- toast ---------- */
 .toast {

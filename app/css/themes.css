@@ -54,6 +54,7 @@
 [data-look] .topbar .brand, [data-look] .topbar .docname, [data-look] .topbar .docname span, [data-look] .topbar .toggle { color: inherit; }
 [data-look] .topbar button { color: var(--ink); }
 [data-look] .topbar button.primary { color: var(--surface); }
+[data-look] .topbar button.brand { color: inherit; }
 [data-look] .topbar .seg button.on { background: var(--tab, var(--ink)); color: var(--tab-ink, var(--surface)); box-shadow: none; }
 [data-look] .seg button.on { background: var(--surface); box-shadow: 0 0 0 1px var(--ink-3); }
 [data-look] button { border-radius: var(--btn, 4px); }

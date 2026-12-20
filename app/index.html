@@ -9,10 +9,10 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <button type="button" id="btnAbout" class="brand" title="The version of Research Tree, and checking for a newer one">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="2.4"/><circle cx="19" cy="6" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M7.4 12h3.1c2 0 2-6 4.2-6h1.9M10.5 12c2 0 2 6 4.2 6h1.9"/></g></svg>
       <span>Research Tree</span>
-    </div>
+    </button>
     <div class="docname">
       <span id="docTitle"></span>
       <span id="fileName" class="filename"></span>
@@ -47,6 +47,7 @@
       </div>
     </nav>
   </header>
+  <div id="updateBar" class="update-bar" role="status" hidden></div>
 
   <main>
     <section id="treeView" class="view">
@@ -167,6 +168,7 @@
   <script src="js/example.js"></script>
   <script src="js/example-aci.js"></script>
   <script src="js/tour.js"></script>
+  <script src="js/update.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

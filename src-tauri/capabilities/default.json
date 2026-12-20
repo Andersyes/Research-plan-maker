@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the Research Tree window may do: open and save dialogs, reading and writing the plans and exports the user picks (on any drive), and closing its window after saving.",
+  "description": "What the Research Tree window may do: open and save dialogs, reading and writing the plans and exports the user picks (on any drive), closing its window after saving, and opening the project's pages on GitHub (a newer version, release notes) in the browser.",
   "windows": [
     "main"
   ],
@@ -20,6 +20,14 @@
     "fs:allow-exists",
     "fs:allow-rename",
     "fs:allow-remove",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/Andersyes/Research-plan-maker/*"
+        }
+      ]
+    },
     {
       "identifier": "fs:scope",
       "allow": [

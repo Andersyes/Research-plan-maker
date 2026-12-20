@@ -53,6 +53,15 @@ jobs:
 
       - run: npm install
 
+      # The version the app shows and compares (app/js/update.js) must be the one being built.
+      - name: Same version everywhere
+        shell: bash
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          grep -q "const VERSION = '$v';" app/js/update.js || { echo "app/js/update.js does not say $v"; exit 1; }
+          grep -q "\"version\": \"$v\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json does not say $v"; exit 1; }
+          grep -q "^version = \"$v\"" src-tauri/Cargo.toml || { echo "Cargo.toml does not say $v"; exit 1; }
+
       # The release notes: release-notes/v<version>.md, if there is one.
       - name: Release notes
         id: notes

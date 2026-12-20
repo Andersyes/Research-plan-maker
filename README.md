@@ -16,7 +16,7 @@ A tool for planning and following a research project as a tree of hypotheses. On
 
 ### In a browser
 
-Open `app/index.html`. There is nothing to install, no server and no account, and it works offline.
+Open `app/index.html`. There is nothing to install, no server and no account, and it works offline. Once a day, it asks GitHub whether a newer version is out (see [New versions](#new-versions)).
 
 Projects are saved as `.research.json` files wherever you choose: a project folder, a shared drive, a git repository.
 
@@ -51,7 +51,7 @@ The apps are not signed with a paid developer certificate yet, so the first laun
 - **Windows:** in the blue SmartScreen window, click **More info**, then **Run anyway**.
 - **Linux (AppImage):** make it executable (`chmod +x Research.Tree_*.AppImage`), then run it.
 
-**Making a release:** the installers are built by GitHub Actions (`.github/workflows/desktop.yml`) on macOS, Windows and Linux machines. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then push a tag:
+**Making a release:** the installers are built by GitHub Actions (`.github/workflows/desktop.yml`) on macOS, Windows and Linux machines. Bump the version in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `app/js/update.js` (the build stops if they differ), then push a tag:
 
 ```bash
 git tag v0.3.0
@@ -74,6 +74,14 @@ npm run desktop
 ```
 
 `npm run desktop:build` makes the installers for the system you are on in `src-tauri/target/release/bundle/`.
+
+### New versions
+
+When a newer version of Research Tree is published, a notice under the top bar says so, with **What’s new and download** (the release page, in your browser), **Skip this version**, and **✕** (remind me in a week). Your projects open in the new version as they are.
+
+To know, the app asks GitHub for the latest published release when it opens, once a day at most. It is one plain request, like opening a web page: nothing about you or your projects is sent, and GitHub sees only what any web page sees (your computer's address). Offline, nothing is shown, and it tries again later.
+
+Click **Research Tree** (top left) to see your version, check now, open the list of all versions, or turn the daily check off (the app then never goes online by itself).
 
 ## Saving and sharing
 
@@ -322,10 +330,11 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step. The desk
 | `app/js/share.js` | The shared page: one `.html` file with the tree, the story and the plan |
 | `app/js/ui.js` | Dialogs, menus, the image viewer, reading images, and the commenter's name |
 | `app/js/tour.js` | The welcome of the first opening, and the guided tour: its steps and texts |
+| `app/js/update.js` | The app's version, and the notice when a newer one is out (asks GitHub once a day) |
 | `app/js/example.js` | The examples offered by **Example**, and the greenhouse one, which the tour uses |
 | `app/js/example-aci.js` | The aerosol–cloud–radiation example |
 | `app/js/app.js` | State, undo, drafts, saving and Autosave, opening files and drops, shortcuts |
-| `src-tauri/` | The desktop app: window, dialogs and file access (`tauri.conf.json`, `capabilities/default.json`) |
+| `src-tauri/` | The desktop app: window, dialogs, file access, and opening the project's pages on GitHub in the browser (`tauri.conf.json`, `capabilities/default.json`) |
 | `.github/workflows/desktop.yml` | Builds the desktop installers for macOS, Windows and Linux |
 
 ## License

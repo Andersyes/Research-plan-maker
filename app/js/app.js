@@ -688,6 +688,8 @@
     $('btnSaveAs').onclick = () => save(true);
     $('btnShare').onclick = sharePage;
     $('btnExample').onclick = openExample;
+    $('btnAbout').onclick = (e) => RT.update.menu(e.currentTarget);
+    RT.update.auto(toast);
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
     $('tabTree').onclick = () => setView('tree');
