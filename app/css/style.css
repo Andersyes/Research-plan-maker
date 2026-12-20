@@ -217,6 +217,28 @@ main { flex: 1; min-height: 0; display: flex; }
 .simple .card.final .card-concl { font-size: 16px; }
 .recap-answers { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line-2); }
 .recap-list .answer { --b: var(--accent); font-weight: 600; }
+/* The ends of the tree, in the normal look: a final conclusion and a question's recap are closed by a bar on the
+   side the tree grows towards, as at the end of a railway line. Solid once there is an outcome to read: a final
+   conclusion that is reached, a recap with results. The exports draw the same (export.js, pptx.js). */
+:root:not([data-look]) :is(.card.final, .card.recap) { --end: var(--ink-3); --on: var(--surface); border: 2px solid var(--end); border-radius: 12px; }
+:root:not([data-look]) :is(.card.final, .card.recap) .card-head { border-radius: 10px 10px 0 0; }
+:root:not([data-look]) :is(.card.final, .card.recap)::after {
+  content: ""; position: absolute; background: var(--end); border-radius: 3px; pointer-events: none;
+  top: -2px; bottom: -2px; width: 6px; right: -14px;
+}
+:root:not([data-look]) .canvas[data-dir="rl"] :is(.card.final, .card.recap)::after { right: auto; left: -14px; }
+:root:not([data-look]) .canvas:is([data-dir="tb"], [data-dir="bt"]) :is(.card.final, .card.recap)::after { left: -2px; right: -2px; width: auto; height: 6px; top: auto; bottom: -14px; }
+:root:not([data-look]) .canvas[data-dir="bt"] :is(.card.final, .card.recap)::after { bottom: auto; top: -14px; }
+:root:not([data-look]) .card.final .card-concl { font-size: 14.5px; -webkit-line-clamp: 10; }
+:root:not([data-look]).simple .card.final .card-concl { font-size: 16.5px; }
+:root:not([data-look]) .card.final.fs-path { --end: var(--accent); background: var(--accent); }
+:root:not([data-look]) .card.final.fs-path .card-head { background: none; border-bottom: 1px solid color-mix(in srgb, var(--on) 35%, transparent); }
+:root:not([data-look]) .card.final.fs-path :is(.hid, .fin-t, .badge, .cmt, .card-concl, .placeholder) { color: var(--on); }
+:root:not([data-look]) .card.recap.has-results { --end: var(--ink); }
+:root:not([data-look]) .card.recap.has-results .card-head { background: var(--ink); border-radius: 8px 8px 0 0; }
+:root:not([data-look]) .card.recap.has-results :is(.hid, .recap-t, .badge) { color: var(--on); }
+:root:not([data-look]) .recap-answers { margin: -7px -10px 8px; padding: 8px 10px 9px; border-bottom: 0; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+:root:not([data-look]) .recap-answers:last-child { margin-bottom: -9px; border-radius: 0 0 9px 9px; }
 .card.cbox { width: 200px; border: 1.5px solid var(--st); border-radius: 14px; background: var(--surface); }
 .card.cbox .card-head { border-radius: 12px 12px 0 0; padding: 4px 6px 4px 11px; }
 .card.cbox .badge { text-transform: none; letter-spacing: 0; font-size: 11.5px; }

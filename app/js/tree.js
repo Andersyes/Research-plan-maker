@@ -125,6 +125,13 @@
     return RT.util.esc(e ? e.title || RT.model.EVENT_LABEL[e.kind] : 'event');
   }
 
+  /* The bar that closes a box at the end of the tree (the normal look), in the box's
+   * coordinates: on the side the tree grows towards. The same as in style.css. */
+  function endBar(dir, w, h) {
+    const GAP = 6, T = 6;
+    return dir === 'rl' ? { x: -GAP - T, y: 0, w: T, h } : dir === 'tb' ? { x: 0, y: h + GAP, w, h: T } : dir === 'bt' ? { x: 0, y: -GAP - T, w, h: T } : { x: w + GAP, y: 0, w: T, h };
+  }
+
   /* ---------- DOM for one item ---------- */
   function makeEl(it, plan, idx, sel, memo) {
     const esc = RT.util.esc;
@@ -167,7 +174,7 @@
     if (it.kind === 'recap') {   // what the question's tree found: its results' conclusions
       const r = RT.model.recap(plan, it.q.id, idx), M = RT.model;
       const d = document.createElement('div');
-      d.className = 'card recap' + (sel === it.q.id ? ' selected' : '');
+      d.className = 'card recap' + (r.found.length || r.answers.length ? ' has-results' : '') + (sel === it.q.id ? ' selected' : '');
       d.dataset.id = it.q.id; d.tabIndex = 0;
       d.title = 'Made from the conclusions of this tree: write them in each hypothesis';
       d.innerHTML = `<div class="card-head"><span class="hid">${M.rqLabel(plan, it.q.id)}</span><span class="recap-t">Recap</span><span class="badge">${r.tested} of ${r.total} tested</span></div>
@@ -691,5 +698,5 @@
     return out;
   }
 
-  RT.tree = { init, render, fit, closer, tour, ensureVisible, build, place, edgeList, levelList, vertical, skinKey, skinOf, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
+  RT.tree = { init, render, fit, closer, tour, ensureVisible, build, place, edgeList, levelList, vertical, skinKey, skinOf, endBar, CARD_W, CONC_W, RECAP_W, TOP, LEVEL_H };
 })(window.RT);

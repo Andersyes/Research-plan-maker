@@ -247,6 +247,10 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
     // cards (a theme's cables go over them)
     if (!(T && T.over)) out.push(...lines);
     const H = X.HEAD, PADX = X.PAD_X;
+    const endBar = (it, w, color, a) => {   // the bar that closes a box at the end of the tree
+      const b = RT.tree.endBar(size.dir, w, it.h);
+      return shape(nid++, 'End', X0(it.x + b.x), Y0(it.y + b.y), px(b.w), px(b.h), { geom: 'rect', fill: color, fillAlpha: a, line: color, lineAlpha: a, lineW: 2 * s });
+    };
     items.forEach((it) => {
       if (T) { out.push(themed(it)); return; }
       if (it.kind === 'concl') {   // a conclusion box: outlined in its outcome's colour
@@ -261,22 +265,22 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
         }));
         return;
       }
-      if (it.kind === 'final') {   // a final conclusion: thick outline, in the accent colour once reached
-        const n = it.node, ps = M.pathState(plan, n, memo), on = ps === 'path', st = on ? PAL.accent : PAL.ink2;
+      if (it.kind === 'final') {   // a final conclusion: solid in the accent colour once reached, closed by a bar
+        const n = it.node, ps = M.pathState(plan, n, memo), on = ps === 'path', st = on ? '#ffffff' : PAL.ink2, edge = on ? PAL.accent : PAL.ink3;
         const a = ps === 'off' ? 0.5 : 1;
         const head = run(idx.tag(n.id, 'C'), { size: pt(12), bold: true, color: st, font: mono, alpha: a })
           + run('   ' + M.FINAL_ICON + ' Final conclusion', { size: pt(11), bold: true, color: st, font, alpha: a })
           + run('   ' + M.FINAL_LABEL[ps], { size: pt(10.5), color: st, font, alpha: a });
         const fs = parseFloat(it.c.font.split(' ')[1]);
-        const body = run(it.c.text.join(' '), { size: pt(fs), bold: true, color: it.c.empty ? PAL.ink3 : PAL.ink, italic: it.c.empty, font, alpha: a });
+        const body = run(it.c.text.join(' '), { size: pt(fs), bold: true, color: on ? '#ffffff' : it.c.empty ? PAL.ink3 : PAL.ink, italic: it.c.empty, font, alpha: a });
         out.push(shape(ids.get(it), idx.tag(n.id, 'C'), X0(it.x), Y0(it.y), px(W), px(it.h), {
-          geom: 'roundRect', adj: E((14 / Math.min(W, it.h)) * 100000), fill: on ? PAL['accent-bg'] : PAL.surface2, fillAlpha: a, line: on ? PAL.accent : PAL.ink3, lineAlpha: a, lineW: Math.max(19050, 3 * s),
+          geom: 'roundRect', adj: E((12 / Math.min(W, it.h)) * 100000), fill: on ? PAL.accent : '#ffffff', fillAlpha: a, line: edge, lineAlpha: a, lineW: Math.max(12700, 2 * s),
           inset: [px(PADX), px(6), px(PADX - 2), px(4)], paras: para(head, { size: pt(12) }) + para(body, { before: pt(8), size: pt(fs) }),
-        }));
+        }), endBar(it, W, edge, a));
         return;
       }
       if (it.kind === 'recap') {   // what the question's tree found
-        const r = it.c.r, RW = RT.tree.RECAP_W;
+        const r = it.c.r, RW = RT.tree.RECAP_W, edge = it.c.empty ? PAL.ink3 : PAL.ink;
         const head = run(M.rqLabel(plan, it.q.id), { size: pt(12), bold: true, color: PAL.ink, font: mono })
           + run('   Recap', { size: pt(12.5), bold: true, color: PAL.ink, font }) + run(`   ${r.tested} of ${r.total} tested`, { size: pt(11), color: PAL.ink2, font });
         const ps = [para(head, { size: pt(12) })];
@@ -291,9 +295,9 @@ ${c('accent1', '3B5BDB')}${c('accent2', '2E8B57')}${c('accent3', 'C2413B')}${c('
             + run(row.lines.join(' '), { size: pt(12), color: row.empty ? PAL.ink3 : PAL.ink, italic: row.empty, font }), { before: pt(k ? 5 : it.c.answers.length ? 14 : 8), size: pt(12) }));
         });
         out.push(shape(ids.get(it), M.rqLabel(plan, it.q.id) + ' recap', X0(it.x), Y0(it.y), px(RW), px(it.h), {
-          geom: 'roundRect', adj: E((14 / Math.min(RW, it.h)) * 100000), fill: '#ffffff', line: PAL.ink3, lineW: Math.max(9525, 1.5 * s),
+          geom: 'roundRect', adj: E((12 / Math.min(RW, it.h)) * 100000), fill: '#ffffff', line: edge, lineW: Math.max(12700, 2 * s),
           inset: [px(PADX), px(6), px(PADX - 2), px(4)], paras: ps.join(''),
-        }));
+        }), endBar(it, RW, edge, 1));
         return;
       }
       if (it.kind === 'study') {   // a study or paper: filled, the level above the questions

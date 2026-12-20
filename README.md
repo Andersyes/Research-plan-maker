@@ -9,7 +9,7 @@ A tool for planning and following a research project as a tree of hypotheses. On
 - The path your results actually took is written out as the **research story**: what you learned, how you got there, what is open now. It can be copied or downloaded as Markdown, or printed to PDF.
 - **History** compares the plan as it was (a snapshot) with what actually happened.
 - Some pathways end with a definitive answer to the research question: a hypothesis at the end of a branch can be turned into a **final conclusion** (■), which ends the pathway there.
-- At the end of each research question's tree, a **recap** lists what its tests found: the final conclusions the results have reached first, then each result and its conclusion, in tree order.
+- At the end of each research question's tree, a **recap** lists what its tests found: the final conclusions the results have reached first, then each result and its conclusion, in tree order. In the Classic look, a bar closes it, and its head turns dark once there are results to read.
 - The **Calendar** shows when each test runs and the other events of the plan (tasks, writing, presentations, meetings, deadlines), as a month or as a timeline with the links between them, for the whole project or only the studies and questions you choose.
 
 ## Running it
@@ -180,9 +180,9 @@ A hypothesis or an event can **require** something else first: that a test is do
 
 ### Final conclusions
 
-Some pathways do not need another hypothesis: their result answers the research question. Select the hypothesis at the end of such a branch and click **■ Make it a final conclusion** under Next hypotheses (in Simple too). It becomes a box with a double outline, labelled like a conclusion (C1.2 instead of H1.2), holding the answer: its conclusion, or its hypothesis to start from, which you then rewrite.
+Some pathways do not need another hypothesis: their result answers the research question. Select the hypothesis at the end of such a branch and click **■ Make it a final conclusion** under Next hypotheses (in Simple too). It becomes a box closed by a bar on its far side, like the end of a railway line (in the Classic look; each theme has its own way to show it), labelled like a conclusion (C1.2 instead of H1.2), holding the answer: its conclusion, or its hypothesis to start from, which you then rewrite.
 
-- **Reached** (in the accent colour) when the results on the way lead to it; **Pending** while a test on the way has no result; faded and **Not reached** when the results went another way.
+- **Reached** (a solid box in the accent colour) when the results on the way lead to it; **Pending** while a test on the way has no result; faded and **Not reached** when the results went another way.
 - It ends the pathway: no test, no dates, no follow-ups, and nothing can require it or follow from it. It can still follow from several results (**Follows from**, in Full).
 - Only a hypothesis with nothing after it can become one: no follow-ups, no hypothesis following from it, and no requirement on it.
 - The **recap** of its question lists the final conclusions reached first; the **research story** opens with them (**The answer**) and ends each line of inquiry with its final conclusion. They are left out of the calendar and of the "tested" counts.

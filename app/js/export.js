@@ -96,8 +96,8 @@
       return { hyp: [], rows, answers, empty, r, h };
     }
     if (it.kind === 'final') {   // the end of a pathway: its conclusion, in full
-      const n = it.node, f = `600 ${simple() ? 15 : 13}px ${FONT}`, lh = simple() ? 21 : 18;
-      const text = wrap(n.conclusion.trim() || 'Final conclusion not written', f, look() ? inner - 4 : RT.tree.CARD_W - 6 - PAD_X * 2, 8);
+      const n = it.node, big = look() ? 0 : 1, f = `600 ${(simple() ? 15 : 13) + big}px ${FONT}`, lh = (simple() ? 21 : 18) + big;
+      const text = wrap(n.conclusion.trim() || 'Final conclusion not written', f, look() ? inner - 4 : RT.tree.CARD_W - 6 - PAD_X * 2, look() ? 8 : 10);
       return { hyp: [], rows: [], text, font: f, lh, empty: !n.conclusion.trim(), h: HEAD + 10 + text.length * lh + 12 };
     }
     if (it.kind === 'concl') {
@@ -219,8 +219,8 @@
     items.forEach((it, i) => {
       if (T) { o.push(themed(T, it, plan, idx, memo, dir)); return; }
       if (it.kind === 'concl') { o.push(conclBox(it, i, plan, idx, memo)); return; }
-      if (it.kind === 'final') { o.push(finalBox(it, i, plan, idx, memo)); return; }
-      if (it.kind === 'recap') { o.push(recapBox(it, i, plan, idx)); return; }
+      if (it.kind === 'final') { o.push(finalBox(it, i, plan, idx, memo, dir)); return; }
+      if (it.kind === 'recap') { o.push(recapBox(it, i, plan, idx, dir)); return; }
       const n = it.node, W2 = RT.tree.CARD_W, h = it.h, study = it.kind === 'study';
       const v = n ? M.visual(n) : null;
       const st = n ? PAL[v] : PAL.ink, stBg = n ? PAL[v + '-bg'] : PAL.surface2;
@@ -357,16 +357,21 @@
     return o.join('\n');
   }
 
-  /* A final conclusion: a double outline, in the accent colour once the results lead there. */
-  function finalBox(it, i, plan, idx, memo) {
+  /* The outline and the bar of a box at the end of the tree. */
+  function endFrame(W2, h, dir, c) {
+    const b = RT.tree.endBar(dir, W2, h);
+    return `<rect x="1" y="1" width="${W2 - 2}" height="${h - 2}" rx="11" fill="none" stroke="${c}" stroke-width="2"/><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3" fill="${c}"/>`;
+  }
+
+  /* A final conclusion, closed by a bar: solid in the accent colour once the results lead there. */
+  function finalBox(it, i, plan, idx, memo, dir) {
     const n = it.node, W2 = RT.tree.CARD_W, h = it.h, o = [];
     const ps = M.pathState(plan, n, memo), on = ps === 'path';
-    const st = on ? PAL.accent : PAL.ink2, stBg = on ? PAL['accent-bg'] : PAL.surface2, edge = on ? PAL.accent : PAL.ink3;
+    const st = on ? '#ffffff' : PAL.ink2, ink = on ? '#ffffff' : it.c.empty ? PAL.ink3 : PAL.ink;
     o.push(`<g transform="translate(${it.x},${it.y})"${ps === 'off' ? ' opacity="0.5"' : ''}>`);
-    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="14"/></clipPath>`);
-    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${stBg}"/></g>`);
-    o.push(`<rect x="0.75" y="0.75" width="${W2 - 1.5}" height="${h - 1.5}" rx="14" fill="none" stroke="${edge}" stroke-width="1.2"/>`);
-    o.push(`<rect x="3.25" y="3.25" width="${W2 - 6.5}" height="${h - 6.5}" rx="11.5" fill="none" stroke="${edge}" stroke-width="1"/>`);
+    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="12"/></clipPath>`);
+    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="${on ? PAL.accent : '#fff'}"/>${on ? `<rect y="${HEAD}" width="${W2}" height="1" fill="#fff" opacity="0.35"/>` : `<rect width="${W2}" height="${HEAD}" fill="${PAL.surface2}"/>`}</g>`);
+    o.push(endFrame(W2, h, dir, on ? PAL.accent : PAL.ink3));
     const tag = idx.tag(n.id, 'C');
     o.push(`<text x="13" y="18" font-family='${MONO}' font-size="12" font-weight="700" fill="${st}">${esc(tag)}</text>`);
     o.push(`<text x="${13 + width(tag, F.hid) + 6}" y="18" font-size="11" font-weight="700" fill="${st}">${M.FINAL_ICON} Final conclusion</text>`);
@@ -374,23 +379,24 @@
     let y = HEAD + 10;
     for (const line of it.c.text) {
       y += it.c.lh;
-      o.push(`<text x="${PAD_X + 2}" y="${y - 5}" font-size="${it.c.font.split(' ')[1]}" font-weight="600"${it.c.empty ? ' font-style="italic"' : ''} fill="${it.c.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
+      o.push(`<text x="${PAD_X + 2}" y="${y - 5}" font-size="${it.c.font.split(' ')[1]}" font-weight="600"${it.c.empty ? ' font-style="italic"' : ''} fill="${ink}">${esc(line)}</text>`);
     }
     o.push('</g>');
     return o.join('\n');
   }
 
   /* The recap at the end of a question's tree: each result and its conclusion. */
-  function recapBox(it, i, plan, idx) {
-    const W2 = RT.tree.RECAP_W, h = it.h, o = [], r = it.c.r;
+  function recapBox(it, i, plan, idx, dir) {
+    const W2 = RT.tree.RECAP_W, h = it.h, o = [], r = it.c.r, on = !it.c.empty, hd = on ? '#ffffff' : PAL.ink;   // on: there are results to read
+    const A = it.c.answers, ah = A.length ? (it.c.rows.length ? 8 + A.reduce((s, x) => s + 6 + x.lines.length * LINE_LH, -6) + 8 : h - HEAD) : 0;
     o.push(`<g transform="translate(${it.x},${it.y})">`);
-    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="14"/></clipPath>`);
-    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${PAL.surface2}"/></g>`);
-    o.push(`<rect x="0.75" y="0.75" width="${W2 - 1.5}" height="${h - 1.5}" rx="14" fill="none" stroke="${PAL.ink3}" stroke-width="1.5"/>`);
+    o.push(`<clipPath id="c${i}"><rect width="${W2}" height="${h}" rx="12"/></clipPath>`);
+    o.push(`<g clip-path="url(#c${i})"><rect width="${W2}" height="${h}" fill="#fff"/><rect width="${W2}" height="${HEAD}" fill="${on ? PAL.ink : PAL.surface2}"/>${ah ? `<rect y="${HEAD}" width="${W2}" height="${ah}" fill="${PAL['accent-bg']}"/>` : ''}</g>`);
+    o.push(endFrame(W2, h, dir, on ? PAL.ink : PAL.ink3));
     const id = M.rqLabel(plan, it.q.id);
-    o.push(`<text x="12" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${PAL.ink}">${esc(id)}</text>`);
-    o.push(`<text x="${12 + width(id, F.hid) + 6}" y="17.5" font-size="12.5" font-weight="700" fill="${PAL.ink}">Recap</text>`);
-    o.push(`<text x="${W2 - 10}" y="17" font-size="11" text-anchor="end" fill="${PAL.ink2}">${r.tested} of ${r.total} tested</text>`);
+    o.push(`<text x="12" y="17.5" font-family='${MONO}' font-size="12" font-weight="700" fill="${hd}">${esc(id)}</text>`);
+    o.push(`<text x="${12 + width(id, F.hid) + 6}" y="17.5" font-size="12.5" font-weight="700" fill="${hd}">Recap</text>`);
+    o.push(`<text x="${W2 - 10}" y="17" font-size="11" text-anchor="end" fill="${on ? hd : PAL.ink2}">${r.tested} of ${r.total} tested</text>`);
     let y = HEAD + 8;
     if (it.c.empty) {
       for (const line of it.c.empty) { y += LINE_LH; o.push(`<text x="${PAD_X}" y="${y - 4}" font-size="12" font-style="italic" fill="${PAL.ink3}">${esc(line)}</text>`); }
@@ -406,7 +412,7 @@
         o.push(`<text x="${PAD_X + (j === 0 ? row.ind : 0)}" y="${y - 4}" font-size="12" font-weight="600"${row.empty ? ' font-style="italic"' : ''} fill="${row.empty ? PAL.ink3 : PAL.ink}">${esc(line)}</text>`);
       });
     });
-    if (it.c.answers.length && it.c.rows.length) { y += 8; o.push(`<line x1="${PAD_X}" x2="${W2 - PAD_X}" y1="${y}" y2="${y}" stroke="${PAL.line}"/>`); y += 9 - 6; }
+    if (it.c.answers.length && it.c.rows.length) y += 8 + 9 - 6;
     it.c.rows.forEach((row, k) => {
       if (k || it.c.answers.length) y += 6;
       const c = PAL[row.n.outcome];
