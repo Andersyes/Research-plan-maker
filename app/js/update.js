@@ -9,7 +9,7 @@
 
   /* Bumped with package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml
    * for each release (the build checks they match). */
-  const VERSION = '0.8.0';
+  const VERSION = '0.8.1';
   const REPO = 'Andersyes/Research-plan-maker';
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const PAGE = `https://github.com/${REPO}/releases/latest`;
