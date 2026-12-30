@@ -142,6 +142,7 @@ Click **Research Tree** (top left) to see your version, check now, open the list
 | Hide a branch | The **−** button on a card |
 | Move around | Drag the background; scroll to pan; ⌘/Ctrl + scroll (or pinch) to zoom; **Fit** |
 | Read a box when the tree is zoomed out | Click it: below 80 % zoom, the selected box is enlarged in place, over its neighbours. Click between the boxes (or press Esc) to close it |
+| See all that belongs to a question, a study or a paper | Click its box: everything that grows from it, down to the recaps, is highlighted (on screen only, not in the exports) |
 | Undo, redo | ⌘Z, ⇧⌘Z (outside text fields) |
 | Open, save, save as | ⌘O, ⌘S, ⇧⌘S, or drop a file on the window |
 | Share with someone who does not use Research Tree | **Share page**: one `.html` file that opens in any browser |

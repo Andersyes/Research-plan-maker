@@ -82,13 +82,13 @@
 [data-look="metro"] .tl-chart { background: #fff; }
 
 /* ---------- 3. cyanotype ---------- */
-[data-look="cyan"] { --tab: #123c6e; --tab-ink: #fff; --btn: 2px; }
+[data-look="cyan"] { --hl: #ffd76b; --hl-o: .85; --tab: #123c6e; --tab-ink: #fff; --btn: 2px; }
 [data-look="cyan"] .topbar { border-bottom: 5px solid #123c6e; }
 [data-look="cyan"] .card:hover, [data-look="cyan"] .card.selected { outline-color: #ffd76b; outline-offset: 6px; }
 [data-look="cyan"] .stub { background: none; color: #e6f0f9; border-color: #9fc0de; }
 
 /* ---------- 4. patch bay ---------- */
-[data-look="patch"] { --top: linear-gradient(#eceee9, #cfd2cc); --tab: #ff7d2b; --tab-ink: #191b1a; --btn: 3px; }
+[data-look="patch"] { --hl: #ff7d2b; --hl-o: .85; --top: linear-gradient(#eceee9, #cfd2cc); --tab: #ff7d2b; --tab-ink: #191b1a; --btn: 3px; }
 [data-look="patch"] .topbar { border-bottom: 3px solid #101211; }
 [data-look="patch"] .topbar button, [data-look="patch"] .panel button { box-shadow: 0 2px 0 #9a9e97; }
 [data-look="patch"] .topbar button:active, [data-look="patch"] .panel button:active { box-shadow: none; transform: translateY(2px); }

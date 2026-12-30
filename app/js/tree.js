@@ -377,7 +377,9 @@
     for (const it of items) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; }
     for (const s of [el.edges, el.over, el.backdrop]) { s.textContent = ''; s.setAttribute('width', w); s.setAttribute('height', hh); }
     if (T) el.backdrop.innerHTML = T.backdrop(size, items, { x0: -FAR, y0: -FAR, x1: w + FAR, y1: hh + FAR });
-    drawEdges(T && T.over ? el.over : el.edges, plan, items, size);
+    const edges = edgeList(plan, items, size);
+    if (!state.touring) highlight(items, edges, sel);
+    drawEdges(T && T.over ? el.over : el.edges, edges);
     drawLevels(plan, idx, items, size);
     state.items = items;
     state.bounds = { w, h: hh };
@@ -518,10 +520,25 @@
     return out;
   }
 
-  function drawEdges(s, plan, items, size) {
+  /* A research question, a study or a paper is selected: a marker's stroke
+   * under everything that grows from it, down to the recaps, behind the
+   * cards. The empty branches are left out: there is nothing there yet. */
+  function highlight(items, edges, sel) {
+    const from = items.find((i) => i.key === sel && (i.kind === 'question' || i.kind === 'study'));
+    if (!from) return;
+    const under = new Set(), M = 6;
+    const walk = (it) => { if (it.kind !== 'stub') { under.add(it); it.children.forEach(walk); } };
+    walk(from);
+    for (const it of items) if (it.kind === 'recap' && under.has(it.top)) under.add(it);
+    const g = svg('g', { class: 'under' }, el.backdrop);
+    for (const e of edges) if (under.has(e.from) && (e.to ? under.has(e.to) : e.from.kind === 'recap')) svg('path', { d: e.d }, g);
+    for (const it of under) svg('rect', { x: it.x - M, y: it.y - M, width: (it.w || CARD_W) + 2 * M, height: it.h + 2 * M, rx: 14 }, g);
+  }
+
+  function drawEdges(s, edges) {
     const T = look();
-    if (T) { s.innerHTML = edgeList(plan, items, size).map((e) => RT.theme.edge(T, e, simple())).join(''); return; }
-    for (const e of edgeList(plan, items, size)) {
+    if (T) { s.innerHTML = edges.map((e) => RT.theme.edge(T, e, simple())).join(''); return; }
+    for (const e of edges) {
       svg('path', { d: e.d, class: 'edge ' + e.cls }, s);
       if (e.dot) {
         svg('circle', { cx: e.dot.x, cy: e.dot.y, r: simple() ? 10 : 8, class: 'edge-dot ' + e.cls }, s);
