@@ -24,13 +24,15 @@
   /* A theme may ask for more room: along the flow, and between cards side by side. */
   const more = (k) => { const t = look(); return (t && t.gap[k]) || 0; };
 
-  const state = { x: 24, y: 8, k: 1, showStubs: true, items: [], bounds: null, justPanned: false };
+  const state = { x: 24, y: 8, k: 1, showStubs: true, items: [], bounds: null, justPanned: false, picked: null, magnified: null };
   const el = {};
   let h = null; // handlers from app.js
 
   function init(handlers) {
     h = handlers;
     for (const id of ['canvas', 'world', 'edges', 'levels', 'cards', 'zoomPct', 'backdrop', 'over']) el[id] = document.getElementById(id);
+    el.tools = el.canvas.querySelector('.canvas-tools');
+    el.legend = el.canvas.querySelector('.legend');
     document.getElementById('zoomIn').onclick = () => zoomCenter(state.k * 1.2);
     document.getElementById('zoomOut').onclick = () => zoomCenter(state.k / 1.2);
     document.getElementById('zoomFit').onclick = () => fit();
@@ -49,6 +51,7 @@
     el.canvas.addEventListener('click', onClick);
     el.canvas.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      pick(e.target);
       const box = e.target.closest && e.target.closest('.card[data-cbox]');
       if (box) { e.preventDefault(); h.editConclusion(box.dataset.cbox); return; }
       const card = e.target.closest && e.target.closest('.card[data-id]');
@@ -380,6 +383,7 @@
     state.bounds = { w, h: hh };
     if (state.dir && dir !== state.dir) fit(); // a new direction: show the whole tree again
     state.dir = dir;
+    magnify();
   }
 
   /* ---------- themes ----------
@@ -545,6 +549,42 @@
   function apply() {
     el.world.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.k})`;
     el.zoomPct.textContent = Math.round(state.k * 100) + '%';
+    magnify();
+  }
+
+  /* ---------- the selected box, enlarged ----------
+   * When the tree is seen from too far to read, the selected card itself is
+   * drawn at its full size, over its neighbours; its place in the tree does
+   * not change. It stays whole in view as long as that place shows, and leaves
+   * with it. Selecting nothing (a click between the cards) ends it. */
+  const READABLE = 0.8;   // the zoom under which it applies
+  function pick(target) {   // a question and its recap, a hypothesis and its conclusion box, are selected together: enlarge the one picked
+    const card = target.closest && target.closest('.card');
+    const it = card && state.items.find((i) => i.el === card);
+    state.picked = it ? it.key : null;
+  }
+  function magnify() {
+    const W = el.canvas.clientWidth, H = el.canvas.clientHeight, k = state.k, m = 14;
+    const on = k < READABLE && !state.touring && W ? state.items.filter((i) => i.el.classList.contains('selected')) : [];
+    const it = on.find((i) => i.key === state.picked) || on[0];
+    for (const i of state.items) if (i !== it && i.el.classList.contains('zoomed')) { i.el.classList.remove('zoomed', 'zoom-in'); i.el.style.transform = i.el.style.transformOrigin = ''; }
+    if (!it) { state.magnified = null; return; }
+    const w = it.w || CARD_W, x = state.x + it.x * k, y = state.y + it.y * k;
+    // how far along the card the fixed point is, so that the enlarged card, `big` long, sits between a and b
+    const origin = (at, size, big, a, b) => {
+      const d = big - size, s = size / d;   // at most a card's length off its place: they still touch
+      return d <= 0 ? 0.5 : RT.util.clamp(Math.min(Math.max(0.5, (at + big - b) / d), (at - a) / d), -s, 1 + s);
+    };
+    const foot = el.tools.offsetHeight + 24;
+    const z = Math.max(k, Math.min(1, (W - 2 * m) / w, (H - m - foot) / it.h));
+    const ox = origin(x, w * k, w * z, m, W - m), left = x - ox * w * (z - k);
+    const top = left + w * z > el.legend.offsetLeft - m ? el.legend.offsetTop + el.legend.offsetHeight + m : m;   // clear of the legend
+    const oy = origin(y, it.h * k, it.h * z, H - foot - top >= it.h * z ? top : m, H - foot);
+    it.el.style.transformOrigin = `${ox * 100}% ${oy * 100}%`;
+    it.el.style.transform = `scale(${z / k})`;
+    it.el.classList.add('zoomed');
+    if (state.magnified !== it.key) it.el.classList.add('zoom-in');
+    state.magnified = it.key;
   }
 
   function zoomAt(k, cx, cy) {
@@ -647,6 +687,7 @@
     if (t.closest('.empty-hint')) return;
     const on = t.closest('[data-cbox-on]'), off = t.closest('[data-cbox-off]');
     if (on || off) { h.conclusionBox((on || off).dataset[on ? 'cboxOn' : 'cboxOff'], !!on); return; }
+    pick(t);
     const box = t.closest('[data-cbox]');
     if (box) { h.editConclusion(box.dataset.cbox); return; }
     const c = t.closest('[data-collapse]');

@@ -185,6 +185,12 @@ main { flex: 1; min-height: 0; display: flex; }
 .card.selected { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .card.ps-off { opacity: .5; }
 .card.ps-off:hover, .card.ps-off.selected { opacity: .85; }
+/* Seen from far, the selected card is enlarged over its neighbours (magnify in tree.js) */
+.card.zoomed, .card.ps-off.zoomed, .card.ps-off.zoomed:hover { z-index: 5; opacity: 1; }
+.card.zoomed, .card.zoomed:hover { box-shadow: 0 10px 34px rgba(10, 14, 22, .34); }
+.card.zoom-in { animation: zoom-in .16s ease-out; }
+@keyframes zoom-in { from { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .card.zoom-in { animation: none; } }
 .card.st-abandoned .card-hyp { text-decoration: line-through; text-decoration-color: var(--ink-3); }
 
 .card-head {

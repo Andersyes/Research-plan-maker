@@ -16,6 +16,9 @@
 [data-look] .card { isolation: isolate; background: none; border: 0; border-radius: 0; box-shadow: none; }
 [data-look] .card:hover { box-shadow: none; outline: 1.5px solid var(--accent); outline-offset: 4px; }
 [data-look] .card.selected { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* enlarged: on a piece of the canvas, as a theme's card may have no ground of its own */
+[data-look] .card.zoomed, [data-look] .card.zoomed:hover { box-shadow: none; }
+[data-look] .card.zoomed::before { content: ""; position: absolute; z-index: -2; inset: -16px; border-radius: 6px; background: var(--canvas); box-shadow: 0 10px 34px rgba(10, 14, 22, .4); }
 .skin { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; }
 [data-look] .card .card-head { height: var(--head); padding: 0 8px 0 calc(9px + var(--head-l, 0px)); background: none; border-radius: 0; flex-wrap: nowrap; white-space: nowrap; }
 [data-look] .card .hid { font: 700 var(--id) var(--tree-font); color: var(--hd, var(--st)); }
