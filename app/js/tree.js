@@ -520,16 +520,17 @@
     return out;
   }
 
-  /* A research question, a study or a paper is selected: a marker's stroke
-   * under everything that grows from it, down to the recaps, behind the
-   * cards. The empty branches are left out: there is nothing there yet. */
+  /* A marker's stroke under everything that grows from the selected box,
+   * behind the cards; from a question, a study or a paper, down to the
+   * recaps. A box with nothing after it has only its outline. The empty branches are left out: there is nothing there yet. */
   function highlight(items, edges, sel) {
-    const from = items.find((i) => i.key === sel && (i.kind === 'question' || i.kind === 'study'));
+    const from = items.find((i) => i.key === sel);
     if (!from) return;
     const under = new Set(), M = 6;
     const walk = (it) => { if (it.kind !== 'stub') { under.add(it); it.children.forEach(walk); } };
     walk(from);
     for (const it of items) if (it.kind === 'recap' && under.has(it.top)) under.add(it);
+    if (under.size < 2) return;
     const g = svg('g', { class: 'under' }, el.backdrop);
     for (const e of edges) if (under.has(e.from) && (e.to ? under.has(e.to) : e.from.kind === 'recap')) svg('path', { d: e.d }, g);
     for (const it of under) svg('rect', { x: it.x - M, y: it.y - M, width: (it.w || CARD_W) + 2 * M, height: it.h + 2 * M, rx: 14 }, g);

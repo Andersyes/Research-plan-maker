@@ -121,7 +121,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .e-pending { stroke-width: 1.6; opacity: .7; }
 .e-off { stroke-dasharray: 4 4; opacity: .35; stroke-width: 1.4; }
 .e-stub { stroke-dasharray: 3 4; opacity: .45; stroke-width: 1.3; }
-/* everything under the selected question, study or paper (highlight in tree.js); one opacity for the whole, so that nothing adds up */
+/* everything under the selected box (highlight in tree.js); one opacity for the whole, so that nothing adds up */
 .under { opacity: var(--hl-o, .42); fill: none; stroke: var(--hl, var(--accent)); stroke-width: 12; stroke-linejoin: round; }
 @media (prefers-color-scheme: dark) { :root:not([data-look]) .under { --hl-o: .65; } }
 .edge-dot { fill: var(--surface); stroke: var(--b); stroke-width: 1.6; }
